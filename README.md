@@ -12,7 +12,7 @@ Punto de venta, inventario, caja y tienda en línea con recojo en tienda. Next.j
 
 ## Puesta en marcha
 
-1. **Base de datos.** En Supabase → SQL Editor, ejecuta completo `supabase/migrations/20261222000000_inicial.sql` (una sola vez, en un proyecto vacío).
+1. **Base de datos.** En Supabase → SQL Editor, ejecuta completos, en orden de fecha, los archivos de `supabase/migrations/` (una sola vez, en un proyecto vacío). Los cambios de la base van siempre en un archivo nuevo y se aplican antes de publicar.
 2. **Cierra el registro público.** Authentication → Sign In / Providers → desactiva «Allow new users to sign up». Las cuentas del equipo se crean desde el panel.
    No hay «Olvidé mi contraseña»: un administrador pone otra en «Equipo». Conviene tener dos administradores. Si el único la olvida, en SQL Editor:
 
@@ -38,7 +38,16 @@ npm run dev
 npm test
 ```
 
-`supabase/tests/operaciones.sql` comprueba permisos, stock, pedidos y ventas en una base local, sin dejar datos.
+`supabase/tests/operaciones.sql` comprueba permisos, stock, pedidos y ventas, y `sin_internet.sql` las ventas enviadas después de un corte. Van en una base local recién creada y no dejan datos.
+
+## Instalar y vender sin internet
+
+- **Instalar**: botón «Instalar» en el menú o en `/login`. En iPhone, desde Safari: Compartir → «Agregar a inicio».
+- **Antes del primer corte**: entra una vez con internet en cada equipo y espera unos segundos; ahí se guardan las pantallas, los productos y los clientes.
+- **Sin internet se puede** vender, imprimir la comanda y consultar. No se puede fiar, devolver, anular, cerrar caja con ventas por enviar, registrar productos ni recibir pedidos.
+- **Al volver la señal** las ventas se envían solas, con el precio y la hora en que se cobraron. Su código empieza con `S-`. Si la base rechaza una, queda el aviso para que un administrador la envíe o la descarte.
+- **Stock**: dos equipos sin internet pueden vender la misma última unidad. El stock queda en cero y la diferencia se anota.
+- «Salir» borra del equipo los datos guardados, pero no las ventas por enviar. Borrar los datos del navegador sí las pierde.
 
 ## Cargar productos desde Excel
 
@@ -48,7 +57,7 @@ En Productos → «Cargar desde Excel» se descarga una plantilla y se pega la l
 
 `npm run copia` guarda en `copias/<fecha>/` toda la base (`datos.sql`) y las fotos. Hazla con la tienda cerrada, por lo menos una vez por semana, y guarda la carpeta fuera de esta computadora: tiene datos de clientes. El plan gratuito de Supabase no hace copias; el plan Pro hace una diaria.
 
-Para recuperarla en un proyecto nuevo: ejecuta la migración, luego `datos.sql` con `psql` (reemplaza lo que haya) y sube las fotos al bucket `productos`. Si cambió la dirección del proyecto de Supabase, reemplázala antes en `datos.sql`. Las contraseñas no van en la copia: pon la del administrador como se explica en «Puesta en marcha» y él pone las demás en «Equipo».
+Para recuperarla en un proyecto nuevo: ejecuta las migraciones, luego `datos.sql` con `psql` (reemplaza lo que haya) y sube las fotos al bucket `productos`. Si cambió la dirección del proyecto de Supabase, reemplázala antes en `datos.sql`. Las contraseñas no van en la copia: pon la del administrador como se explica en «Puesta en marcha» y él pone las demás en «Equipo».
 
 ## Libro de Reclamaciones
 

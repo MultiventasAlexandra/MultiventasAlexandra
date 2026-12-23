@@ -22,7 +22,9 @@ export default function VentaDialogo({ id, imprimirYa, onCambio, onCerrar }: { i
   // Se relee al abrir: si es antigua no está en memoria, y en otro equipo pudieron anularla o devolver algo.
   const cerrar = useRef(onCerrar);
   cerrar.current = onCerrar;
-  useEffect(() => { if (!imprimirYa) traerVentas({ id }, 1).then((r) => { if (!r.cuantas) cerrar.current(); }, (e) => { avisar(mensajeDe(e), "error"); cerrar.current(); }); }, [imprimirYa, id, avisar]);
+  // Sin internet se muestra la que está en este equipo.
+  const tengo = useRef(Boolean(venta)), esperaRef = useRef(venta?.pendiente);
+  useEffect(() => { if (!imprimirYa && !esperaRef.current) traerVentas({ id }, 1).then((r) => { if (!r.cuantas) cerrar.current(); }, (e) => { if (tengo.current) return; avisar(mensajeDe(e), "error"); cerrar.current(); }); }, [imprimirYa, id, avisar]);
   if (!venta) return null;
   if (devuelve) return <Devolver venta={venta} onCambio={onCambio} onCerrar={onCerrar} />;
 
@@ -33,10 +35,11 @@ export default function VentaDialogo({ id, imprimirYa, onCambio, onCerrar }: { i
   };
   return <Dialogo titulo={`Venta ${venta.codigo}`} onCerrar={onCerrar} className="tick">
     {venta.anulada && <p className="aviso">Esta venta está anulada</p>}
+    {venta.pendiente && <p className="aviso exito">Cobrada sin internet. Se envía sola cuando vuelva</p>}
     <Comanda de={venta} />
     <Err>{error}</Err>
-    <div className="pie">{yo?.rol !== "vendedor" && !venta.anulada && venta.items.some((i) => (i.devuelta ?? 0) < i.cantidad) && <button type="button" className="b" onClick={() => setDevuelve(true)}>Devolver</button>}
-      {yo?.rol === "admin" && !venta.anulada && !venta.items.some((i) => i.devuelta) && <button type="button" className="b" disabled={anulando} onClick={anular}>Anular</button>}
+    <div className="pie">{yo?.rol !== "vendedor" && !venta.pendiente && !venta.anulada && venta.items.some((i) => (i.devuelta ?? 0) < i.cantidad) && <button type="button" className="b" onClick={() => setDevuelve(true)}>Devolver</button>}
+      {yo?.rol === "admin" && !venta.pendiente && !venta.anulada && !venta.items.some((i) => i.devuelta) && <button type="button" className="b" disabled={anulando} onClick={anular}>Anular</button>}
       <button type="button" className="b" onClick={imprimir}><Printer className="ic" aria-hidden="true" />Imprimir</button><button type="button" className="b p" data-foco onClick={onCerrar}>{imprimirYa ? "Nueva venta" : "Cerrar"}</button></div>
   </Dialogo>;
 }

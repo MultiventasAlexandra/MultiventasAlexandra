@@ -19,7 +19,7 @@ export default function InicioPage() {
   const activos = db.pedidos.filter((p) => !["entregado", "cancelado"].includes(p.estado));
   const top = topProductos(db, ventasEntre(db, startOfDay(6)), 5);
   const encargado = yo.rol !== "vendedor";
-  return <><div className="enc"><h1>Hola, {yo.nombre.split(" ")[0]}</h1><Link href="/dashboard/ventas" className="b p"><ScanBarcode className="ic" aria-hidden="true" />Nueva venta</Link></div>
+  return <><div className="enc"><h1>Hola, {yo.nombre.split(" ")[0]}</h1><Link href="/dashboard/ventas" className="b p lle"><ScanBarcode className="ic" aria-hidden="true" />Nueva venta</Link></div>
     <div className="bento ini"><div className="t mo c5"><p>Vendido hoy</p><Precio v={totalDe(hoy)} className="xl" /><p>{plural(hoy.length, "venta")}</p></div>
       <Link href="/dashboard/caja" className="t c3"><p className="m">En el cajón</p>{turno ? <>{encargado ? <Precio v={efectivoEn(db, turno)} /> : <b className="gde">Abierta</b>}<p className="m">Abrió {turno.abrio}</p></> : <><b className="gde">Cerrada</b><p className="m">Ábrela para vender</p></>}</Link>
       {encargado ? <Link href="/dashboard/compras" className="t am c4"><p>Por reponer</p><b className="gde">{reponer.length}</b><p>{reponer.slice(0, 3).map((p) => `${p.nombre} (${textoStock(p, p.stock)})`).join(", ") || "No falta nada"}</p></Link> : <div className="t am c4"><p>Tus ventas de hoy</p><Precio v={totalDe(hoy.filter((v) => v.vendedor === yo.nombre))} /></div>}

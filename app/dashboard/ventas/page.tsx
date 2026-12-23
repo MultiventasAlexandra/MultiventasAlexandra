@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Printer } from "lucide-react";
-import { buscarDni, registrarVenta, saveCliente, traerVentas, turnoAbierto, useDb } from "@/lib/db";
+import { buscarDni, registrarVenta, saveCliente, traerVentas, turnoAbierto, useDb, useSinConexion } from "@/lib/db";
 import type { Producto, Unidad } from "@/lib/types";
 import { cantidad, gasto, importe, leeN, llano, plural, porUnidad, presentaciones, round2, sumar, textoStock } from "@/lib/venta";
 import { formatTime, mensajeDe, soles } from "@/lib/utils";
@@ -24,6 +24,7 @@ export default function VentasPage() {
   const yo = useYo()!;
   const router = useRouter();
   const turno = turnoAbierto(db);
+  const sinRed = useSinConexion();
   const [ticket, setTicket] = useGuardado<Linea[]>("ticket", []);
   const actual = useRef(ticket);
   const [texto, setTexto] = useState("");
@@ -79,9 +80,12 @@ export default function VentasPage() {
     return r || `${p.nombre} agregado`;
   };
   const leer = (t: string): string | void => {
-    if (/^v-?\d+$/i.test(t)) {
-      const codigo = `V-${t.replace(/\D/g, "").padStart(4, "0")}`;
+    // V- es una venta normal y S- una hecha sin internet.
+    if (/^[vs]-?\d+$/i.test(t)) {
+      const serie = t[0].toUpperCase(), codigo = `${serie}-${t.replace(/\D/g, "").padStart(serie === "V" ? 4 : 6, "0")}`;
       setTexto("");
+      const aqui = db.ventas.find((v) => v.codigo === codigo);
+      if (aqui) { setVer({ id: aqui.id }); return; }
       traerVentas({ codigo }, 1).then(({ ventas: [v] }) => (v ? setVer({ id: v.id }) : setAviso({ texto: `No hay ninguna venta ${codigo}` })), (e) => setAviso({ texto: mensajeDe(e) }));
       return;
     }
@@ -99,11 +103,12 @@ export default function VentasPage() {
   };
 
   const cobrar = async () => {
-    if (!turno) return router.push("/dashboard/caja");
+    if (!turno && !sinRed) return router.push("/dashboard/caja");
     if (!lineas.length || cobrando) return;
     if (total > 0 && pago.error) return setError(pago.error);
     const tope = db.tienda.descuentoMaximo;
     if (yo.rol !== "admin" && desc > round2((subtotal * tope) / 100)) return setError(`Tu descuento máximo es ${tope} %, o sea ${soles((subtotal * tope) / 100)}. Pídele a un administrador que lo cobre.`);
+    if (fiado && sinRed) return setError("Sin internet no se puede fiar, porque no se ve cuánto debe el cliente. Cobra con otro medio");
     if (fiado && !conocido) return setError(nombre ? "Registra al cliente para fiarle" : "Escribe el nombre del cliente al que le fías");
     if (fiado && conocidos.length > 1) return setError(`Hay ${conocidos.length} clientes que se llaman ${nombre}. Escribe su DNI`);
     setCobrando(true); setError("");
@@ -128,7 +133,7 @@ export default function VentasPage() {
 
   const teclas = texto.trim() ? buscar(activos, texto) : activos.filter((p) => (cat ? p.categoriaId === cat : !p.codigo));
   return <>
-    <div className="enc"><h1>Vender</h1><span className="m">{turno ? `Caja abierta desde las ${formatTime(turno.abierto)}, atiende ${yo.nombre}` : "La caja está cerrada"}</span></div>
+    <div className="enc"><h1>Vender</h1><span className="m">{turno ? `Caja abierta desde las ${formatTime(turno.abierto)}, atiende ${yo.nombre}` : sinRed ? "Caja cerrada. Al abrirla, cuenta también lo que vendas ahora" : "La caja está cerrada"}</span></div>
     <div className="caja"><div>
       <Escaner placeholder="Escanea o escribe el producto" texto={texto} onTexto={setTexto} onLeer={leer} />
       {aviso && <div className="aviso" role="alert"><span>{aviso.texto}</span>{aviso.codigo && yo.rol !== "vendedor" && <Link className="b" href={`/dashboard/productos?nuevo=${encodeURIComponent(aviso.codigo)}`}>Registrar producto</Link>}</div>}
@@ -162,7 +167,7 @@ export default function VentasPage() {
         <label className="lin"><span>Descuento</span><input className="in" inputMode="decimal" placeholder="0.00" value={descuento} onChange={(e) => setDescuento(e.target.value)} /></label>
         <div className="total"><span className="m">{plural(lineas.length, "producto")}{desc > 0 && <span className="bl">Antes {soles(subtotal)}</span>}{pago.redondeo > 0 && <span className="bl">Redondeo − {soles(pago.redondeo)}</span>}</span><Precio v={pago.aPagar} /></div>
         <Err>{error}</Err>
-        <button className="b p" disabled={cobrando || (Boolean(turno) && !lineas.length)}>{!turno ? "Abrir caja para vender" : cobrando ? "Cobrando…" : <><Printer className="ic" aria-hidden="true" />Cobrar e imprimir <kbd>F9</kbd></>}</button>
+        <button className="b p" disabled={cobrando || ((Boolean(turno) || sinRed) && !lineas.length)}>{!turno && !sinRed ? "Abrir caja para vender" : cobrando ? "Cobrando…" : <><Printer className="ic" aria-hidden="true" />Cobrar e imprimir <kbd>F9</kbd></>}</button>
       </form></div>
     {pide && <Cantidad producto={pide.producto} unidad={pide.linea?.unidad} inicial={pide.linea?.q} boton={pide.linea ? "Guardar cambio" : "Agregar al ticket"} onListo={(u, q) => agregar(pide.producto, u, q, pide.linea)} onCerrar={() => setPide(null)} />}
     {ver && <VentaDialogo id={ver.id} imprimirYa={ver.imprimir} onCambio={setCambio} onCerrar={() => setVer(null)} />}

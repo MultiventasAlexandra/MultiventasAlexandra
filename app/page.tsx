@@ -81,7 +81,7 @@ export default function Tienda() {
   const cupones = db ? promocionesVigentes(db) : [];
   const ir = (id: string) => setTimeout(() => document.getElementById(id)?.scrollIntoView());
 
-  return <div className={`tda ${letrero.variable}`}><header className="cab"><Link href="/" aria-label="Inicio"><Logo alto={46} /></Link>
+  return <div className={`tda ${letrero.variable}`}><link rel="manifest" href="/tienda.webmanifest" /><header className="cab"><Link href="/" aria-label="Inicio"><Logo alto={46} /></Link>
     <label className="bus"><span className="sr">Buscar producto</span><Search aria-hidden="true" /><input type="search" placeholder="Buscar en la tienda" value={texto} onChange={(e) => { setTexto(e.target.value); setCat(""); if (!buscado) ir("productos"); }} /></label></header>
     <main>
       {reciente && <Link className="suyo" href={`/pedido/${reciente.id}`}>Mira cómo va tu pedido {reciente.codigo}</Link>}

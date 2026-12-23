@@ -6,10 +6,12 @@
 // En memoria queda solo lo reciente; los reportes y el historial se piden aparte.
 
 import { useSyncExternalStore } from "react";
+import { isAuthRetryableFetchError } from "@supabase/supabase-js";
+import { borrar, guardarEn, leer, leerTodo } from "./local";
 import { supabase } from "./supabase";
-import type { Categoria, Cliente, Compra, DbState, EstadoPedido, Ingreso, LineaCuenta, LineaLista, Metodo, MovimientoCaja, MovimientoStock, Pago, Pedido, PedidoVisto, Producto, Promocion, Reclamo, Reporte, Tienda, Turno, Unidad, Usuario, Venta } from "./types";
+import type { Categoria, Cliente, Compra, DbState, EstadoPedido, Ingreso, ItemVenta, LineaCuenta, LineaLista, Metodo, MovimientoCaja, MovimientoStock, Pago, Pedido, PedidoVisto, Producto, Promocion, Reclamo, Reporte, Tienda, Turno, Unidad, Usuario, Venta } from "./types";
 import { dayKey, deSesion, enSesion, uuid } from "./utils";
-import { empaqueSuelto, round2 } from "./venta";
+import { empaqueSuelto, gasto, importe, presentaciones, round2, sumar } from "./venta";
 
 type Tabla = Exclude<keyof DbState, "usuarioId" | "tienda">;
 
@@ -42,8 +44,12 @@ const haceDias = (n: number) => { const d = new Date(); d.setHours(0, 0, 0, 0); 
 
 let state: DbState | null = null;
 let sinConexion = false;
+/** Lo que se muestra: los datos de la base más lo vendido sin internet que aún no se envía. */
+let vista: DbState | null = null;
+/** Lo que hay en memoria salió de la copia del equipo: la próxima lectura lo trae todo de nuevo. */
+let deCopia = false;
 const listeners = new Set<() => void>();
-const emit = () => listeners.forEach((listener) => listener());
+const emit = () => { vista = state && conPorEnviar(state); listeners.forEach((listener) => listener()); };
 
 // ───────────────────────── Lectura ─────────────────────────
 
@@ -100,10 +106,12 @@ function mezclar(previas: Fila[], filas: Fila[], columna: string, asc: boolean) 
 }
 
 async function cargar(pedidas?: Tabla[]) {
-  const { data: { session } } = await supabase.auth.getSession();
+  const { data: { session }, error } = await supabase.auth.getSession();
+  // Sin internet no se puede renovar la sesión, pero sigue siendo válida: no es lo mismo que haber salido.
+  if (error && isAuthRetryableFetchError(error)) throw error;
   const usuarioId = session?.user.id ?? null;
   // Si cambió la sesión hay que releer todo: cada rol ve cosas distintas.
-  const base = state && state.usuarioId === usuarioId ? state : null;
+  const base = state && !deCopia && state.usuarioId === usuarioId ? state : null;
   const permitidas = usuarioId ? todas : publicas;
   const tablas = base && pedidas ? pedidas.filter((t) => permitidas.includes(t)) : permitidas;
   const [tienda, ...listas] = await Promise.all([
@@ -120,7 +128,10 @@ async function cargar(pedidas?: Tabla[]) {
     }
     nuevo.productos = nuevo.productos.map((p) => ({ ...p, costo: costos[p.id] ?? 0, stockMinimo: p.stockMinimo ?? 0 }));
   }
+  // Se guarda en el equipo para poder abrir y vender sin internet.
+  if (!base || (["productos", "clientes", "ventas", "caja"] as const).some((t) => nuevo[t] !== base[t]) || nuevo.turnos[0]?.cerrado !== base.turnos[0]?.cerrado || nuevo.turnos[0]?.id !== base.turnos[0]?.id) void guardarEn("datos", nuevo, "copia").catch(console.error);
   state = nuevo;
+  deCopia = false;
 }
 
 async function leerTienda(equipo: boolean): Promise<Tienda> {
@@ -133,7 +144,7 @@ async function leerTienda(equipo: boolean): Promise<Tienda> {
 // Las lecturas van en fila para que una lenta no pise datos más nuevos.
 let cola: Promise<void> = Promise.resolve();
 export function refrescar(tablas?: Tabla[]): Promise<void> {
-  cola = cola.then(() => cargar(tablas)).then(() => { sinConexion = false; }, (error) => {
+  cola = cola.then(() => cargar(tablas)).then(() => { sinConexion = false; void enviarVentas(); }, (error) => {
     console.error("No se pudieron leer los datos", error);
     sinConexion = true;
   }).then(emit);
@@ -154,22 +165,39 @@ function tick() {
   void refrescar(!state || sinConexion ? undefined : state.usuarioId ? ["pedidos", "productos", "usuarios", "turnos", "caja", "ventas", "clientes", "lista", "compras", "reclamos", "faltantes"] : ["productos"]);
 }
 
+const alVolver = () => void refrescar();
+const alCortarse = () => { sinConexion = true; emit(); };
+
+/** Con sesión se muestra al instante lo último que se vio y se actualiza detrás; en la tienda, solo si no hay internet. */
+async function arrancar() {
+  if (state) return refrescar();
+  const [copia, porMandar] = await Promise.all([leer<DbState>("datos", "copia"), leerTodo<VentaLocal>("ventas")]).catch(() => [undefined, []] as const);
+  porEnviar = [...porMandar];
+  const usar = () => { if (!state && copia) { state = copia; deCopia = true; emit(); } };
+  if (copia?.usuarioId) usar();
+  if (!navigator.onLine) alCortarse();
+  await refrescar();
+  if (sinConexion) usar();
+}
+
 function subscribe(listener: () => void) {
   listeners.add(listener);
   if (listeners.size === 1) {
-    void refrescar();
+    void arrancar();
     reloj = setInterval(tick, 20000);
     document.addEventListener("visibilitychange", tick);
+    window.addEventListener("online", alVolver);
+    window.addEventListener("offline", alCortarse);
   }
   return () => {
     listeners.delete(listener);
-    if (!listeners.size) { clearInterval(reloj); document.removeEventListener("visibilitychange", tick); }
+    if (!listeners.size) { clearInterval(reloj); document.removeEventListener("visibilitychange", tick); window.removeEventListener("online", alVolver); window.removeEventListener("offline", alCortarse); }
   };
 }
 
 /** Lee los datos cargados. Devuelve null en el servidor y mientras llega la primera carga. */
 export function useDb(): DbState | null {
-  return useSyncExternalStore(subscribe, () => state, () => null);
+  return useSyncExternalStore(subscribe, () => vista, () => null);
 }
 
 export function useSinConexion(): boolean {
@@ -247,6 +275,9 @@ export async function login(email: string, password: string) {
 export async function logout() {
   await supabase.auth.signOut({ scope: "local" });
   try { sessionStorage.clear(); } catch { /* sin almacenamiento */ }
+  // La copia tiene clientes y ventas: no se queda en el equipo. Lo que falta enviar sí.
+  await borrar("datos", "copia").catch(console.error);
+  state = null; vista = null; primera = true;
   await refrescar();
 }
 
@@ -390,14 +421,113 @@ export async function verPedido(id: string): Promise<PedidoVisto | null> {
 export interface VentaInput { items: ItemInput[]; descuento: number; pagos: Pago[]; clienteId: string | null; clienteNombre: string; clienteDocumento: string }
 
 export async function registrarVenta(input: VentaInput): Promise<Venta> {
+  const fiado = input.pagos.some((p) => p.metodo === "fiado");
+  // La misma clave viaja por los dos caminos: si se cobró con internet y no llegó la respuesta, no se repite.
+  const clave = deSesion("clave-venta") ?? uuid();
+  if (sinConexion && !fiado) return venderSinInternet(input, clave);
+  enSesion("clave-venta", clave);
   try {
-    return await unaVez("venta", (p_clave) => guardar(supabase.rpc("registrar_venta", { p_items: input.items, p_descuento: input.descuento, p_pagos: input.pagos, p_cliente: input.clienteId, p_nombre: input.clienteNombre, p_documento: input.clienteDocumento, p_clave }), ["ventas", "productos", "clientes", "caja"]));
+    const espera = new Promise<never>((_, no) => setTimeout(() => no(new SinRespuesta()), 12000));
+    const v = await Promise.race([guardar(supabase.rpc("registrar_venta", { p_items: input.items, p_descuento: input.descuento, p_pagos: input.pagos, p_cliente: input.clienteId, p_nombre: input.clienteNombre, p_documento: input.clienteDocumento, p_clave: clave }), ["ventas", "productos", "clientes", "caja"]), espera]);
+    enSesion("clave-venta", null);
+    return v;
   } catch (e) {
+    if (e instanceof SinRespuesta) {
+      if (fiado) fail("Sin internet no se puede fiar, porque no se ve cuánto debe el cliente. Cobra con otro medio o espera a que vuelva.");
+      return venderSinInternet(input, clave);
+    }
+    enSesion("clave-venta", null);
     // La pantalla siempre reparte el total exacto: si no cuadra, es que cambió un precio.
     if (e instanceof Error && e.message.startsWith("Los pagos suman")) fail("Cambió un precio mientras vendías. Revisa el nuevo total y vuelve a cobrar.");
     throw e;
   }
 }
+
+// ───────────────────────── Ventas sin internet ─────────────────────────
+
+/** Una venta cobrada en este equipo que falta enviar. `rechazo`: por qué la base no la aceptó. */
+export interface VentaLocal { id: string; venta: Venta; usuarioId: string; rechazo?: string }
+let porEnviar: VentaLocal[] = [];
+
+async function venderSinInternet(input: VentaInput, id: string): Promise<Venta> {
+  const yo = state?.usuarios.find((u) => u.id === state?.usuarioId);
+  if (!state || !yo) return fail("Vuelve a entrar cuando haya internet");
+  const items = input.items.map((i): ItemVenta => {
+    const p = state!.productos.find((x) => x.id === i.productoId)!, v = presentaciones(p).find((x) => x.unidad === i.unidad)!;
+    return { productoId: p.id, nombre: p.nombre, codigo: p.codigo, unidad: i.unidad, precio: v.precio, cantidad: i.cantidad, base: gasto(v.eq, i.cantidad), importe: importe(v.precio, i.cantidad) };
+  });
+  const subtotal = sumar(items.map((i) => i.importe)), total = sumar(input.pagos.map((p) => p.monto));
+  const venta: Venta = {
+    id, codigo: `S-${String(parseInt(id.slice(0, 8), 16) % 1e6).padStart(6, "0")}`, clienteId: input.clienteId, clienteNombre: input.clienteNombre || "Consumidor final", clienteDocumento: input.clienteDocumento,
+    items, subtotal, descuento: input.descuento, redondeo: round2(subtotal - input.descuento - total), total, pagos: input.pagos, vendedor: yo.nombre, pedidoId: null, devuelto: 0, anulada: false, fecha: new Date().toISOString(), pendiente: true,
+  };
+  const local: VentaLocal = { id, venta, usuarioId: yo.id };
+  // Si no se pudo guardar en el equipo no se da por cobrada: se perdería al cerrar.
+  try { await guardarEn("ventas", local); } catch (e) { console.error(e); fail("Este equipo no pudo guardar la venta. Libera espacio o espera a que vuelva el internet."); }
+  enSesion("clave-venta", null);
+  sinConexion = true;
+  porEnviar = [...porEnviar, local];
+  emit();
+  return venta;
+}
+
+/** Suma a lo leído de la base las ventas que faltan enviar: así cuadran el stock y la caja. */
+function conPorEnviar(s: DbState): DbState {
+  const faltan = porEnviar.filter((l) => !s.ventas.some((v) => v.id === l.id));
+  if (!faltan.length || !s.usuarioId) return s;
+  const gastado = new Map<string, number>();
+  faltan.forEach((l) => l.venta.items.forEach((i) => gastado.set(i.productoId, (gastado.get(i.productoId) ?? 0) + i.base)));
+  const turno = turnoAbierto(s);
+  return {
+    ...s,
+    productos: s.productos.map((p) => (gastado.has(p.id) ? { ...p, stock: Math.max(0, p.stock - gastado.get(p.id)!) } : p)),
+    ventas: [...faltan.map((l) => l.venta), ...s.ventas].sort((a, b) => b.fecha.localeCompare(a.fecha)),
+    caja: [...faltan.map(({ id, venta: v }): MovimientoCaja => ({
+      id, turnoId: turno && turno.abierto <= v.fecha ? turno.id : null, tipo: "venta", concepto: `Venta ${v.codigo}, falta enviar`, monto: v.total,
+      efectivo: v.pagos.find((p) => p.metodo === "efectivo")?.monto ?? 0, pagos: v.pagos, ventaId: id, usuario: v.vendedor, fecha: v.fecha,
+    })), ...s.caja].sort((a, b) => b.fecha.localeCompare(a.fecha)),
+  };
+}
+
+let enviando: Promise<void> | null = null;
+let primera = true;
+/** Manda lo vendido sin internet, de la más antigua a la más nueva. Las rechazadas se reintentan al abrir la app o a pedido. */
+export function enviarVentas(todas = primera): Promise<void> {
+  const rol = state?.usuarios.find((u) => u.id === state?.usuarioId)?.rol;
+  if (enviando || !rol || deCopia) return enviando ?? Promise.resolve();
+  const mias = porEnviar.filter((l) => (todas || !l.rechazo) && (rol === "admin" || l.usuarioId === state!.usuarioId)).sort((a, b) => a.venta.fecha.localeCompare(b.venta.fecha));
+  primera = false;
+  if (!mias.length) return Promise.resolve();
+  enviando = (async () => {
+    const enviadas = new Set<string>();
+    for (const l of mias) {
+      const v = l.venta;
+      const { error } = await supabase.rpc("subir_venta", {
+        p_clave: l.id, p_codigo: v.codigo, p_hace: Math.max(0, Math.round((Date.now() - new Date(v.fecha).getTime()) / 1000)), p_items: v.items, p_descuento: v.descuento, p_pagos: v.pagos,
+        p_cliente: v.clienteId, p_nombre: v.clienteNombre === "Consumidor final" ? "" : v.clienteNombre, p_documento: v.clienteDocumento, p_vendedor: v.vendedor,
+      });
+      if (!error) { await borrar("ventas", l.id); enviadas.add(l.id); continue; }
+      console.error(error);
+      // Solo se marca como rechazada si la base la revisó y dijo que no; un corte se reintenta solo.
+      if (error.code !== "P0001") break;
+      const mala = { ...l, rechazo: error.message };
+      await guardarEn("ventas", mala);
+      porEnviar = porEnviar.map((x) => (x.id === l.id ? mala : x));
+    }
+    if (enviadas.size) await refrescar(["ventas", "productos", "caja"]);
+    porEnviar = porEnviar.filter((l) => !enviadas.has(l.id));
+  })().catch(console.error).finally(() => { enviando = null; emit(); });
+  return enviando;
+}
+
+export async function descartarVenta(id: string) {
+  await borrar("ventas", id);
+  porEnviar = porEnviar.filter((l) => l.id !== id);
+  emit();
+}
+
+const ninguna: VentaLocal[] = [];
+export const usePorEnviar = () => useSyncExternalStore(subscribe, () => porEnviar, () => ninguna);
 
 export const anularVenta = (id: string) => guardar(supabase.rpc("anular_venta", { p_id: id }), ["ventas", "productos", "pedidos", "promociones", "clientes", "caja"]);
 
@@ -484,7 +614,12 @@ export function sinEfectivo(db: DbState, pagos: Pago[]) {
 }
 
 export const abrirCaja = (inicial: number): Promise<Turno> => guardar(supabase.rpc("abrir_caja", { p_inicial: inicial }), ["turnos"]);
-export const cerrarCaja = (id: string, contado: number, motivo: string): Promise<Turno> => guardar(supabase.rpc("cerrar_caja", { p_turno: id, p_contado: contado, p_motivo: motivo }), ["turnos", "caja"]);
+export async function cerrarCaja(id: string, contado: number, motivo: string): Promise<Turno> {
+  await enviarVentas();
+  const faltan = porEnviar.filter((l) => !l.rechazo).length;
+  if (faltan) fail(`${faltan === 1 ? "Falta enviar una venta hecha" : `Faltan enviar ${faltan} ventas hechas`} sin internet. Espera a que se envíen para que la caja cuadre.`);
+  return guardar(supabase.rpc("cerrar_caja", { p_turno: id, p_contado: contado, p_motivo: motivo }), ["turnos", "caja"]);
+}
 
 export async function registrarEgreso(concepto: string, monto: number, pagos: Pago[]) {
   await unaVez("egreso", (p_clave) => guardar(supabase.rpc("registrar_egreso", { p_concepto: concepto, p_monto: monto, p_pagos: pagos, p_clave }), ["caja", "turnos"]));

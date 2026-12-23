@@ -5,4 +5,6 @@ import { createClient } from "@supabase/supabase-js";
 export const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL || "http://supabase-sin-configurar.invalid",
   process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || "sin-configurar",
+  // Con señal pero sin internet el pedido se queda esperando: a los 20 s se da por cortado. Subir fotos puede tardar más.
+  { global: { fetch: (url, o) => fetch(url, String(url).includes("/storage/") ? o : { ...o, signal: o?.signal ?? AbortSignal.timeout(20000) }) } },
 );

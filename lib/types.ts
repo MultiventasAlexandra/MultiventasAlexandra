@@ -96,6 +96,8 @@ export interface Venta {
   devuelto: number;
   anulada: boolean;
   fecha: string;
+  /** Se cobró sin internet y todavía no llega a la base. */
+  pendiente?: boolean;
 }
 
 export interface MovimientoStock { id: string; productoId: string; tipo: "entrada" | "salida" | "ajuste"; cantidad: number; stockResultante: number; motivo: string; usuario: string; fecha: string }

@@ -39,14 +39,14 @@ export default function ProductosPage() {
   const reponer = porReponer(db).length;
   const nOcultos = db.productos.filter((p) => p.estado === "inactivo").length;
 
-  return <><div className="enc"><h1>Productos</h1><span className="fila"><Link className="b" href="/dashboard/productos/importar">Cargar desde Excel</Link><button type="button" className="b p" onClick={() => setFicha({})}>Registrar producto</button></span></div>
-    <div className="bento"><div className="t c7 busc"><h2 className="sr">Busca o escanea un producto</h2><Escaner placeholder="Busca o escanea un producto" texto={texto} onTexto={(t) => { setTexto(t); setFalta(""); }} onLeer={(t) => {
+  return <><div className="enc"><h1>Productos</h1><span className="fila par2"><Link className="b" href="/dashboard/productos/importar">Cargar desde Excel</Link><button type="button" className="b p" onClick={() => setFicha({})}>Registrar producto</button></span></div>
+    <div className="bento"><div className={`t ${reponer ? "c7" : "c12"} busc`}><h2 className="sr">Busca o escanea un producto</h2><Escaner placeholder="Busca o escanea un producto" texto={texto} onTexto={(t) => { setTexto(t); setFalta(""); }} onLeer={(t) => {
       const p = db.productos.find((x) => mismoCodigo(x.codigo, t));
       if (p) return setStock(p);
       setTexto(t);
       if (!buscar(visibles, t).length) setFalta(t);
     }} /></div>
-      <div className="t c5 am" id="falta"><div><b className="gde">{reponer}</b><b>{reponer === 1 ? "producto por reponer" : "productos por reponer"}</b></div><Link className="b" href="/dashboard/compras">Ver lista de compras</Link></div>
+      {reponer > 0 && <div className="t c5 am" id="falta"><div><b className="gde">{reponer}</b><b>{reponer === 1 ? "producto por reponer" : "productos por reponer"}</b></div><Link className="b" href="/dashboard/compras">Ver lista de compras</Link></div>}
       <Categorias className="c12" categorias={db.categorias} productos={visibles} valor={cat} onChange={setCat} onNueva={() => setCategoria("")} /></div>
     {falta && <div className="aviso" role="alert"><span>{falta} no está registrado</span><button type="button" className="b" onClick={() => { setTexto(""); setFalta(""); setFicha({ inicial: falta }); }}>Registrar producto</button></div>}
     <div className="fila entre herr"><span className="m">{plural(lista.length, "producto")}</span><span className="fila">{cat && <button type="button" className="b" onClick={() => setCategoria(cat)}>Editar categoría</button>}{(nOcultos > 0 || ocultos) && <button type="button" className="b chip" aria-pressed={ocultos} onClick={() => setOcultos(!ocultos)}>Ocultos ({nOcultos})</button>}</span></div>

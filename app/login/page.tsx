@@ -7,6 +7,7 @@ import { ArrowLeft, Eye, EyeOff } from "lucide-react";
 import { login, useDb } from "@/lib/db";
 import { nombreTienda, portadaInicial } from "@/lib/brand";
 import { mensajeDe } from "@/lib/utils";
+import Instalar from "@/components/Instalar";
 import { useYo } from "@/components/Sesion";
 import { Logo } from "@/components/Dibujo";
 import { Err } from "@/components/ui";
@@ -27,7 +28,7 @@ export default function LoginPage() {
     setError(""); setEntrando(true);
     try { await login(String(f.get("email")), String(f.get("clave"))); } catch (x) { setError(mensajeDe(x)); setEntrando(false); }
   };
-  return <main className={`entra ${letrero.variable}`}>
+  return <main className={`entra ${letrero.variable}`}><link rel="manifest" href="/panel.webmanifest" />
     {/* eslint-disable-next-line @next/next/no-img-element */}
     <div className="efoto">{db && <img src={db.tienda.portada || portadaInicial} alt="" />}</div>
     <form className="pila" onSubmit={entrar}>
@@ -37,6 +38,7 @@ export default function LoginPage() {
       <label>Contraseña<span className="clave"><input className="in" name="clave" type={ver ? "text" : "password"} required autoComplete="current-password" /><button type="button" aria-label={ver ? "Ocultar contraseña" : "Mostrar contraseña"} onClick={() => setVer(!ver)}>{ver ? <EyeOff className="ic" aria-hidden="true" /> : <Eye className="ic" aria-hidden="true" />}</button></span></label>
       <Err>{error}</Err>
       <button className="b p" disabled={entrando}>{entrando ? "Espera…" : "Entrar"}</button>
+      <Instalar className="b" />
       <Link href="/" className="volver"><ArrowLeft className="ic" aria-hidden="true" />Volver a la tienda</Link>
       <p className="s m">© 2026 {nombreTienda}. Hecho por Panda</p>
     </form></main>;
