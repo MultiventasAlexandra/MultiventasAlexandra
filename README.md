@@ -42,7 +42,7 @@ npm test
 
 ## Instalar y vender sin internet
 
-- **Instalar**: botón «Instalar» en el menú o en `/login`. En iPhone, desde Safari: Compartir → «Agregar a inicio».
+- **Instalar**: botón «Instalar app» en `/login`, antes de entrar. En iPhone, desde Safari: Compartir → «Agregar a inicio».
 - **Antes del primer corte**: entra una vez con internet en cada equipo y espera unos segundos; ahí se guardan las pantallas, los productos y los clientes.
 - **Sin internet se puede** vender, imprimir la comanda y consultar. No se puede fiar, devolver, anular, cerrar caja con ventas por enviar, registrar productos ni recibir pedidos.
 - **Al volver la señal** las ventas se envían solas, con el precio y la hora en que se cobraron. Su código empieza con `S-`. Si la base rechaza una, queda el aviso para que un administrador la envíe o la descarte.

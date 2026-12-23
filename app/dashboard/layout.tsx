@@ -7,7 +7,6 @@ import { ExternalLink, LogOut, Menu } from "lucide-react";
 import { enviarVentas, listaDeCompras, logout, useDb, usePorEnviar, useSinConexion } from "@/lib/db";
 import { avisarFuera, sonar } from "@/lib/aviso";
 import { Logo, Marca } from "@/components/Dibujo";
-import Instalar from "@/components/Instalar";
 import { useYo } from "@/components/Sesion";
 import { grupos, puedeVer, roles, secciones } from "@/components/nav";
 import { Cargando, Dialogo, useConfirmar, useToast } from "@/components/ui";
@@ -62,10 +61,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     <nav className="rail" aria-label="Secciones">
       <Link href="/dashboard" className="mk" aria-label="Inicio"><Logo alto={42} /><Marca ancho={44} /></Link>
       <div className="grs">{grupos.map((g, i) => { const suyas = mias.filter((s) => s.grupo === i); return suyas.length > 0 && <div key={g} className="gr" role="group" aria-label={g || "Atención"}>{g && <p aria-hidden="true">{g}</p>}{suyas.map((s) => enlace(s, resto.includes(s) ? "x" : ""))}</div>; })}</div>
-      <div className="rpie"><div className="quien"><b>{yo.nombre}</b><span>{roles[yo.rol].nombre}</span></div><Instalar className="x inst" />{otros("x")}</div>
+      <div className="rpie"><div className="quien"><b>{yo.nombre}</b><span>{roles[yo.rol].nombre}</span></div>{otros("x")}</div>
       <button type="button" className={`vermas ${resto.some((s) => esta(s.href)) ? "on" : ""}`} aria-haspopup="dialog" onClick={() => setMas(true)}><Menu className="ic" aria-hidden="true" />Más{enMas > 0 && <i>{enMas}</i>}</button>
     </nav>
-    {mas && <Dialogo titulo="Más secciones" className="hoja" onCerrar={() => setMas(false)}><div className="entre fila"><h2>Más</h2><button type="button" className="b" onClick={() => setMas(false)}>Cerrar</button></div><nav aria-label="Más secciones">{resto.map((s) => enlace(s))}<Instalar />{otros()}</nav></Dialogo>}
+    {mas && <Dialogo titulo="Más secciones" className="hoja" onCerrar={() => setMas(false)}><div className="entre fila"><h2>Más</h2><button type="button" className="b" onClick={() => setMas(false)}>Cerrar</button></div><nav aria-label="Más secciones">{resto.map((s) => enlace(s))}{otros()}</nav></Dialogo>}
     <main className="cuerpo">{puedeVer(yo.rol, ruta) ? children : <div className="t vacio"><b>Tu rol no incluye esta sección</b><p className="m">Pide acceso a un administrador</p></div>}</main>
   </div>;
 }

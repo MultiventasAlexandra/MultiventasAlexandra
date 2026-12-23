@@ -26,7 +26,7 @@ export default function Instalar({ className }: { className?: string }) {
   const [ayuda, setAyuda] = useState(false);
   if (app) return null;
   const iphone = /iPhone|iPad/.test(navigator.userAgent);
-  return <><button type="button" className={className} onClick={() => { if (!lista) return setAyuda(true); cambiar(null); void lista.prompt(); }}><Download className="ic" aria-hidden="true" />Instalar<span> app</span></button>
+  return <><button type="button" className={className} onClick={() => { if (!lista) return setAyuda(true); cambiar(null); void lista.prompt(); }}><Download className="ic" aria-hidden="true" />Instalar app</button>
     {ayuda && createPortal(<Dialogo titulo="Instalar la app" className="confirma" onCerrar={() => setAyuda(false)}><h2>Instalar la app</h2>
       <p>{iphone ? "En Safari toca el botón Compartir y elige «Agregar a inicio»." : "Abre el menú del navegador (⋮) y elige «Instalar app» o «Agregar a pantalla principal». Si no aparece, puede que ya esté instalada."}</p>
       <div className="pie"><button type="button" className="b" data-foco onClick={() => setAyuda(false)}>Entendido</button></div></Dialogo>, document.body)}</>;

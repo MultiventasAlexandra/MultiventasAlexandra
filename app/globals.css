@@ -177,5 +177,4 @@ dialog.confirma{width:420px;padding:24px;text-wrap:pretty}.confirma p{margin-top
 /* sin internet: arriba, para no tapar el cobro ni la barra */
 .sincon.sincon{order:-1;position:relative;inset:auto;width:calc(100% - 32px);margin:8px auto 0;box-shadow:0 4px 16px rgb(33 26 32/.14)}.sincon .b{flex:none}.sincon>span:first-child{flex:1 1 200px}body:has(.sincon){display:flex;flex-direction:column}body:has(.app) .sincon{position:sticky;top:8px}
 .sincon[role=status]{background:var(--maracuya);color:var(--tinta)}
-.cats .mas{margin:0}.inst span{display:none}
-@media(min-width:1101px){.rpie{position:relative}.rail .rpie button.inst{position:absolute;right:0;top:12px;padding:0 10px;font-size:13px}}
+.cats .mas{margin:0}
