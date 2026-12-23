@@ -7,10 +7,11 @@ import { mensajeDe } from "@/lib/utils";
 import Comanda, { imprimir } from "./Comanda";
 import Devolver, { type Cambio } from "./Devolver";
 import { useYo } from "./Sesion";
-import { Dialogo, Err, useToast } from "./ui";
+import { Dialogo, Err, useToast, useConfirmar } from "./ui";
 
 /** Comanda de una venta: reimprimir o anular. Con `imprimirYa` sale al abrir (recién cobrada). */
 export default function VentaDialogo({ id, imprimirYa, onCambio, onCerrar }: { id: string; imprimirYa?: boolean; onCambio?: (c: Cambio) => void; onCerrar: () => void }) {
+  const confirmar = useConfirmar();
   const venta = useDb()!.ventas.find((v) => v.id === id);
   const yo = useYo();
   const avisar = useToast();
@@ -26,7 +27,7 @@ export default function VentaDialogo({ id, imprimirYa, onCambio, onCerrar }: { i
   if (devuelve) return <Devolver venta={venta} onCambio={onCambio} onCerrar={onCerrar} />;
 
   const anular = async () => {
-    if (!window.confirm(`¿Anular la venta ${venta.codigo}? ${venta.pedidoId ? "También se cancela su pedido web. " : ""}El stock vuelve y el dinero se devuelve por el mismo medio de pago.`)) return;
+    if (!(await confirmar({ titulo: `¿Anular la venta ${venta.codigo}?`, texto: `${venta.pedidoId ? "También se cancela su pedido web. " : ""}El stock vuelve y el dinero se devuelve por el mismo medio de pago.`, si: "Sí, anular venta" }))) return;
     setAnulando(true);
     try { await anularVenta(venta.id); avisar(`Venta ${venta.codigo} anulada`); onCerrar(); } catch (e) { setError(mensajeDe(e)); setAnulando(false); }
   };

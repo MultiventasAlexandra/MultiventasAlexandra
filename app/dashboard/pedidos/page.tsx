@@ -11,7 +11,7 @@ import { cuando, mensajeDe, soles } from "@/lib/utils";
 import Comanda, { imprimir } from "@/components/Comanda";
 import { Foto } from "@/components/Dibujo";
 import { useGuardado } from "@/components/useGuardado";
-import { Chips, Dialogo, Err, Medios, Precio, SeAnota, usePagos, useToast, Vacio } from "@/components/ui";
+import { Chips, Dialogo, Err, Medios, Precio, SeAnota, usePagos, useToast, Vacio, useConfirmar } from "@/components/ui";
 
 const estados: Record<EstadoPedido, string> = { pendiente: "Nuevo", preparando: "Preparando", listo: "Listo para recoger", entregado: "Entregado", cancelado: "Cancelado" };
 
@@ -42,6 +42,7 @@ export default function PedidosPage() {
 }
 
 function Detalle({ pedido: p, onCerrar }: { pedido: Pedido; onCerrar: () => void }) {
+  const confirmar = useConfirmar();
   const db = useDb()!;
   const t = db.tienda;
   const avisar = useToast();
@@ -80,7 +81,7 @@ function Detalle({ pedido: p, onCerrar }: { pedido: Pedido; onCerrar: () => void
     if (await hacer(() => cambiarEstadoPedido(p.id, "entregado", p.total > 0 ? pago.pagos : []), `Pedido ${p.codigo} entregado y cobrado`)) onCerrar();
   };
   const cancelar = async () => {
-    if (window.confirm(`¿Cancelar el pedido ${p.codigo}?${p.estado === "listo" ? " Los productos vuelven al stock." : ""} Se abrirá WhatsApp para avisarle al cliente.`) && (await hacer(() => cambiarEstadoPedido(p.id, "cancelado"), `Pedido ${p.codigo} cancelado`, (r) => mensajeCancelado(t, r)))) onCerrar();
+    if ((await confirmar({ titulo: `¿Cancelar el pedido ${p.codigo}?`, texto: `${p.estado === "listo" ? "Los productos vuelven al stock. " : ""}Se abrirá WhatsApp con el mensaje escrito para avisarle a ${p.clienteNombre}.`, si: "Sí, cancelar pedido" })) && (await hacer(() => cambiarEstadoPedido(p.id, "cancelado"), `Pedido ${p.codigo} cancelado`, (r) => mensajeCancelado(t, r)))) onCerrar();
   };
 
   return <Dialogo titulo={`Pedido ${p.codigo}`} className="anc pedi" onCerrar={onCerrar}><div className="pila">

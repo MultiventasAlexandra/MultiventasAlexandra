@@ -92,7 +92,12 @@ export function Medios({ de, fiar }: { de: ReturnType<typeof usePagos>; fiar?: b
 export const SeAnota = ({ a, fiado, children }: { a: Cliente; fiado: number; children?: React.ReactNode }) =>
   <p className="t li fia">Se anota a <b>{a.nombre}</b>{a.telefono && ` (${a.telefono})`}. {a.deuda ? `Ya debe ${soles(a.deuda)} y quedaría en` : "Quedaría debiendo"} {soles(a.deuda + fiado)}.{children}</p>;
 
-// ───────────── Avisos ─────────────
+// ───────────── Avisos y confirmaciones ─────────────
+
+type Pregunta = { titulo: string; texto?: string; si: string };
+const Confirmar = createContext<(p: Pregunta) => Promise<boolean>>(async () => false);
+/** Pregunta antes de algo que no se deshace fácil. Cerrar la ventana cuenta como que no. */
+export const useConfirmar = () => useContext(Confirmar);
 
 type Aviso = { id: number; texto: string; mal: boolean };
 const Contexto = createContext<(texto: string, tipo?: "error") => void>(() => {});
@@ -105,5 +110,10 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     setAvisos((l) => [...l, { id, texto, mal: tipo === "error" }]);
     setTimeout(() => setAvisos((l) => l.filter((a) => a.id !== id)), 4500);
   }, []);
-  return <Contexto.Provider value={avisar}>{children}<div className="toasts" aria-live="polite">{avisos.map((a) => <p key={a.id} className={a.mal ? "mal" : ""}>{a.texto}</p>)}</div></Contexto.Provider>;
+  const [pregunta, setPregunta] = useState<(Pregunta & { responder: (si: boolean) => void }) | null>(null);
+  const confirmar = useCallback((p: Pregunta) => new Promise<boolean>((resolve) => setPregunta({ ...p, responder: (si) => { setPregunta(null); resolve(si); } })), []);
+  return <Contexto.Provider value={avisar}><Confirmar.Provider value={confirmar}>{children}</Confirmar.Provider>
+    {pregunta && <Dialogo titulo={pregunta.titulo} className="confirma" onCerrar={() => pregunta.responder(false)}><h2>{pregunta.titulo}</h2>{pregunta.texto && <p>{pregunta.texto}</p>}
+      <div className="pie"><button type="button" className="b" data-foco onClick={() => pregunta.responder(false)}>No, volver</button><button type="button" className="b p" onClick={() => pregunta.responder(true)}>{pregunta.si}</button></div></Dialogo>}
+    <div className="toasts" aria-live="polite">{avisos.map((a) => <p key={a.id} className={a.mal ? "mal" : ""}>{a.texto}</p>)}</div></Contexto.Provider>;
 }

@@ -8,10 +8,11 @@ import type { Cliente, LineaCuenta } from "@/lib/types";
 import { leeN, round2 } from "@/lib/venta";
 import { cuando, mensajeDe, soles } from "@/lib/utils";
 import { useYo } from "./Sesion";
-import { Dialogo, Err, Medios, Precio, textoPagos, usePagos, useToast } from "./ui";
+import { Dialogo, Err, Medios, Precio, textoPagos, usePagos, useToast, useConfirmar } from "./ui";
 
 /** El cuaderno de fiados de un cliente: cuánto debe, cobrarle y ver cada movimiento. */
 export default function Cuenta({ cliente, onCerrar }: { cliente: Cliente; onCerrar: () => void }) {
+  const confirmar = useConfirmar();
   const db = useDb()!;
   const yo = useYo()!;
   const avisar = useToast();
@@ -47,6 +48,6 @@ export default function Cuenta({ cliente, onCerrar }: { cliente: Cliente; onCerr
     <Err>{error}</Err>
     <div className="acc">{(!anota || encargado) && <button className="b p" disabled={guardando}>{anota ? "Anotar deuda" : `Cobrar ${soles(pago.aPagar)}`}</button>}
       {encargado && c.deuda > 0 && <button type="button" className="b" onClick={() => { setAnota(!anota); setTexto(anota ? c.deuda.toFixed(2) : ""); setError(""); }}>{anota ? "Mejor cobrar" : "Anotar deuda anterior"}</button>}<button type="button" className="b" onClick={onCerrar}>Cerrar</button></div>
-    {filas.length > 0 && <div className="mvs"><h3>Movimientos</h3>{filas.map((f) => <div key={f.id} className="mv dos"><div><b>{f.concepto}{f.anulado && ", deshecho"}</b><span className="s m">{cuando(f.fecha)}, {f.usuario}{f.pagos.length > 0 && `, ${textoPagos(f.pagos)}`}</span>{yo.rol === "admin" && !f.anulado && (f.tipo === "pago" || f.tipo === "anterior") && <button type="button" className="lk" disabled={guardando} onClick={() => { if (window.confirm(`¿Deshacer «${f.concepto}» de ${soles(Math.abs(f.monto))}?${f.tipo === "pago" ? " El dinero sale de la caja." : ""}`)) void hacer(() => anularCuenta(f.id), "Se deshizo"); }}>Deshacer</button>}</div><span className={`im ${f.monto > 0 ? "sal" : "okt"}`}>{f.monto > 0 ? "+ " : "− "}{soles(Math.abs(f.monto))}<span className="s m bl">Quedó en {soles(f.saldo)}</span></span></div>)}</div>}
+    {filas.length > 0 && <div className="mvs"><h3>Movimientos</h3>{filas.map((f) => <div key={f.id} className="mv dos"><div><b>{f.concepto}{f.anulado && ", deshecho"}</b><span className="s m">{cuando(f.fecha)}, {f.usuario}{f.pagos.length > 0 && `, ${textoPagos(f.pagos)}`}</span>{yo.rol === "admin" && !f.anulado && (f.tipo === "pago" || f.tipo === "anterior") && <button type="button" className="lk" disabled={guardando} onClick={async () => { if (await confirmar({ titulo: `¿Deshacer «${f.concepto}» de ${soles(Math.abs(f.monto))}?`, texto: f.tipo === "pago" ? "El dinero sale de la caja." : undefined, si: "Sí, deshacer" })) void hacer(() => anularCuenta(f.id), "Se deshizo"); }}>Deshacer</button>}</div><span className={`im ${f.monto > 0 ? "sal" : "okt"}`}>{f.monto > 0 ? "+ " : "− "}{soles(Math.abs(f.monto))}<span className="s m bl">Quedó en {soles(f.saldo)}</span></span></div>)}</div>}
   </form></Dialogo>;
 }

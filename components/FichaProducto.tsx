@@ -12,12 +12,13 @@ import { EmpaquesDe } from "./Empaques";
 import Escaner from "./Escaner";
 import { useYo } from "./Sesion";
 import SubirFoto from "./SubirFoto";
-import { Barras, Err, Precios, useToast } from "./ui";
+import { Barras, Err, Precios, useToast, useConfirmar } from "./ui";
 
 const modos: [Modo, LucideIcon, string][] = [["und", Package, "Por unidad"], ["kg", Scale, "Por kilo"], ["bolsita", ShoppingBag, "Por bolsita"], ["kgbolsita", Weight, "Kilo y bolsita"]];
 const texto = (n: number | null | undefined) => (n ? num(n) : "");
 
 export default function FichaProducto({ producto: p, inicial = "", onCerrar, onSumar }: { producto?: Producto; inicial?: string; onCerrar: () => void; onSumar: (p: Producto) => void }) {
+  const confirmar = useConfirmar();
   const db = useDb()!;
   const yo = useYo();
   const avisar = useToast();
@@ -58,7 +59,7 @@ export default function FichaProducto({ producto: p, inicial = "", onCerrar, onS
     try { await saveProducto(input, p); avisar(p ? `Cambios guardados en ${input.nombre}` : `${input.nombre} quedó registrado`); onCerrar(); } catch (x) { setError(mensajeDe(x)); setOcupado(false); }
   };
   const borrar = async () => {
-    if (!window.confirm(`¿Eliminar ${p!.nombre}? Si ya tiene ventas o compras, solo se oculta para no perder el historial.`)) return;
+    if (!(await confirmar({ titulo: `¿Eliminar ${p!.nombre}?`, texto: "Si ya tiene ventas o compras, solo se oculta para no perder el historial.", si: "Sí, eliminar" }))) return;
     try { avisar((await deleteProducto(p!.id)) === "eliminado" ? "Producto eliminado" : "Tiene historial, así que quedó oculto"); onCerrar(); } catch (x) { setError(mensajeDe(x)); }
   };
 

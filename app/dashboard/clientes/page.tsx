@@ -9,7 +9,7 @@ import { llano, plural, sumar } from "@/lib/venta";
 import { cuando, mensajeDe, soles } from "@/lib/utils";
 import Cuenta from "@/components/Cuenta";
 import { useYo } from "@/components/Sesion";
-import { Chips, Dialogo, Err, Precio, useToast, Vacio } from "@/components/ui";
+import { Chips, Dialogo, Err, Precio, useConfirmar, useToast, Vacio } from "@/components/ui";
 
 export default function ClientesPage() {
   const db = useDb()!;
@@ -33,6 +33,7 @@ export default function ClientesPage() {
 }
 
 function Ficha({ cliente: c, onCerrar }: { cliente?: Cliente; onCerrar: () => void }) {
+  const confirmar = useConfirmar();
   const yo = useYo();
   const avisar = useToast();
   const [f, setF] = useState({ nombre: c?.nombre ?? "", documento: c?.documento ?? "", telefono: c?.telefono ?? "", email: c?.email ?? "", direccion: c?.direccion ?? "", notas: c?.notas ?? "" });
@@ -48,5 +49,5 @@ function Ficha({ cliente: c, onCerrar }: { cliente?: Cliente; onCerrar: () => vo
   return <Dialogo titulo={c?.nombre ?? "Nuevo cliente"} className="anc" onCerrar={onCerrar}><form noValidate onSubmit={guardar}><h2>{c?.nombre ?? "Nuevo cliente"}</h2>
     {campo("nombre", "Nombre")}<div className="campos">{campo("documento", "DNI", { inputMode: "numeric", maxLength: 8 })}{campo("telefono", "Celular", { inputMode: "tel", maxLength: 20 })}{campo("email", "Correo", { type: "email" })}{campo("direccion", "Dirección")}</div>{campo("notas", "Notas")}
     {compras.length > 0 && <div className="mvs"><h3>Sus compras</h3>{compras.map((v) => <div key={v.id} className="mv dos"><div><b>{v.codigo}{v.anulada && ", anulada"}</b><span className="s m">{cuando(v.fecha)}, {plural(v.items.length, "producto")}</span></div><span className="im">{soles(v.total - v.devuelto)}</span></div>)}</div>}
-    <Err>{error}</Err><div className="pie">{c && yo?.rol === "admin" ? <button type="button" className="b" onClick={async () => { if (!window.confirm(`¿Eliminar a ${c.nombre}?`)) return; try { await deleteCliente(c.id); onCerrar(); } catch (x) { setError(mensajeDe(x)); } }}>Eliminar</button> : <button type="button" className="b" onClick={onCerrar}>Cancelar</button>}<button className="b p">Guardar cliente</button></div></form></Dialogo>;
+    <Err>{error}</Err><div className="pie">{c && yo?.rol === "admin" ? <button type="button" className="b" onClick={async () => { if (!(await confirmar({ titulo: `¿Eliminar a ${c.nombre}?`, si: "Sí, eliminar" }))) return; try { await deleteCliente(c.id); onCerrar(); } catch (x) { setError(mensajeDe(x)); } }}>Eliminar</button> : <button type="button" className="b" onClick={onCerrar}>Cancelar</button>}<button className="b p">Guardar cliente</button></div></form></Dialogo>;
 }

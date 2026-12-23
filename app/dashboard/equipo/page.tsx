@@ -7,11 +7,12 @@ import type { Rol, Usuario } from "@/lib/types";
 import { mensajeDe } from "@/lib/utils";
 import { permisos, roles } from "@/components/nav";
 import { useYo } from "@/components/Sesion";
-import { Dialogo, Err, useToast } from "@/components/ui";
+import { Dialogo, Err, useToast, useConfirmar } from "@/components/ui";
 
 const todos = Object.keys(roles) as Rol[];
 
 export default function EquipoPage() {
+  const confirmar = useConfirmar();
   const db = useDb()!;
   const avisar = useToast();
   const yo = useYo()!;
@@ -19,7 +20,7 @@ export default function EquipoPage() {
   const [error, setError] = useState("");
   const cambiar = async (u: Usuario, rol: Rol) => {
     // Quitarse a uno mismo el rol de administrador cierra esta pantalla: mejor confirmarlo.
-    if (u.id === yo.id && !window.confirm(`Dejarás de ser administrador y no podrás volver a esta sección. ¿Seguir?`)) return;
+    if (u.id === yo.id && !(await confirmar({ titulo: "¿Dejar de ser administrador?", texto: "No podrás volver a esta sección. Otro administrador tendría que devolverte el permiso.", si: "Sí, cambiar mi rol" }))) return;
     setError("");
     try { await saveUsuario({ ...u, rol, password: "" }, u.id); avisar(`${u.nombre} ahora es ${roles[rol].nombre.toLowerCase()}`); } catch (x) { setError(mensajeDe(x)); }
   };
@@ -32,6 +33,7 @@ export default function EquipoPage() {
 }
 
 function Persona({ usuario: u, onCerrar }: { usuario?: Usuario; onCerrar: () => void }) {
+  const confirmar = useConfirmar();
   const avisar = useToast();
   const yo = useYo()!;
   const [f, setF] = useState({ nombre: u?.nombre ?? "", email: u?.email ?? "", password: "", rol: u?.rol ?? ("vendedor" as Rol), estado: u?.estado ?? ("activo" as Usuario["estado"]) });
@@ -44,5 +46,5 @@ function Persona({ usuario: u, onCerrar }: { usuario?: Usuario; onCerrar: () => 
     <label>{u ? "Contraseña nueva" : "Contraseña"}<input className="in" type="password" required={!u} minLength={8} autoComplete="new-password" placeholder={u ? "Déjala vacía para no cambiarla" : "Mínimo 8 caracteres"} value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></label>
     <fieldset className="modos rol"><legend>Rol</legend><div>{todos.map((r) => <label key={r}><input type="radio" name="nrol" checked={f.rol === r} onChange={() => setF({ ...f, rol: r })} /><span>{roles[r].nombre}<small>{roles[r].resumen}</small></span></label>)}</div></fieldset>
     {u && <label className="chk"><input type="checkbox" checked={f.estado === "activo"} onChange={(e) => setF({ ...f, estado: e.target.checked ? "activo" : "inactivo" })} />Puede entrar al sistema</label>}
-    <Err>{error}</Err><div className="pie">{u && u.id !== yo.id ? <button type="button" className="b" disabled={ocupado} onClick={() => window.confirm(`¿Eliminar el acceso de ${u.nombre}?`) && correr(() => deleteUsuario(u.id), "Persona eliminada")}>Eliminar</button> : <button type="button" className="b" onClick={onCerrar}>Cancelar</button>}<button className="b p" disabled={ocupado}>{u ? "Guardar cambios" : "Agregar al equipo"}</button></div></form></Dialogo>;
+    <Err>{error}</Err><div className="pie">{u && u.id !== yo.id ? <button type="button" className="b" disabled={ocupado} onClick={async () => (await confirmar({ titulo: `¿Eliminar el acceso de ${u.nombre}?`, texto: "Ya no podrá entrar al sistema. Sus ventas se conservan.", si: "Sí, eliminar" })) && correr(() => deleteUsuario(u.id), "Persona eliminada")}>Eliminar</button> : <button type="button" className="b" onClick={onCerrar}>Cancelar</button>}<button className="b p" disabled={ocupado}>{u ? "Guardar cambios" : "Agregar al equipo"}</button></div></form></Dialogo>;
 }

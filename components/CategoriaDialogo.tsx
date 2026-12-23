@@ -8,9 +8,10 @@ import { fotoDeCategoria } from "@/lib/brand";
 import { Foto } from "./Dibujo";
 import { useYo } from "./Sesion";
 import SubirFoto from "./SubirFoto";
-import { Dialogo, Err } from "./ui";
+import { Dialogo, Err, useConfirmar } from "./ui";
 
 export default function CategoriaDialogo({ categoria: c, onListo, onCerrar }: { categoria?: Categoria; onListo?: (id: string) => void; onCerrar: () => void }) {
+  const confirmar = useConfirmar();
   const yo = useYo();
   const [nombre, setNombre] = useState(c?.nombre ?? "");
   const [imagen, setImagen] = useState(c?.imagen ?? null);
@@ -21,7 +22,7 @@ export default function CategoriaDialogo({ categoria: c, onListo, onCerrar }: { 
     try { const r = await saveCategoria({ nombre, descripcion: c?.descripcion ?? "", icono: c?.icono ?? "caja", imagen, estado: visible ? "activo" : "inactivo" }, c?.id); onListo?.(r.id); onCerrar(); } catch (x) { setError(mensajeDe(x)); }
   };
   const borrar = async () => {
-    if (!window.confirm(`¿Eliminar la categoría ${c!.nombre}?`)) return;
+    if (!(await confirmar({ titulo: `¿Eliminar la categoría ${c!.nombre}?`, si: "Sí, eliminar" }))) return;
     try { await deleteCategoria(c!.id); onListo?.(""); onCerrar(); } catch (x) { setError(mensajeDe(x)); }
   };
   return <Dialogo titulo={c ? "Editar categoría" : "Nueva categoría"} onCerrar={onCerrar}><form noValidate onSubmit={guardar}><h2>{c ? "Editar categoría" : "Nueva categoría"}</h2>
