@@ -14,7 +14,12 @@ Punto de venta, inventario, caja y tienda en línea con recojo en tienda. Next.j
 
 1. **Base de datos.** En Supabase → SQL Editor, ejecuta completo `supabase/migrations/20261222000000_inicial.sql` (una sola vez, en un proyecto vacío).
 2. **Cierra el registro público.** Authentication → Sign In / Providers → desactiva «Allow new users to sign up». Las cuentas del equipo se crean desde el panel.
-   En Authentication → URL Configuration pon la dirección de la tienda como «Site URL» y agrega `https://TU-DOMINIO/clave` en «Redirect URLs»: ahí llega «Olvidé mi contraseña». Para que esos correos salgan siempre, configura un servidor propio en Authentication → Emails → SMTP; el de prueba de Supabase envía muy pocos.
+   No hay «Olvidé mi contraseña»: un administrador pone otra en «Equipo». Conviene tener dos administradores. Si el único la olvida, en SQL Editor:
+
+   ```sql
+   update auth.users set encrypted_password = extensions.crypt('CONTRASEÑA_NUEVA', extensions.gen_salt('bf')) where email = 'EMAIL_DEL_ADMIN';
+   ```
+
 3. **Primer administrador.** Authentication → Users → Add user (marca «Auto Confirm»). Luego, en SQL Editor, con ese mismo email:
 
    ```sql
@@ -43,7 +48,7 @@ En Productos → «Cargar desde Excel» se descarga una plantilla y se pega la l
 
 `npm run copia` guarda en `copias/<fecha>/` toda la base (`datos.sql`) y las fotos. Hazla con la tienda cerrada, por lo menos una vez por semana, y guarda la carpeta fuera de esta computadora: tiene datos de clientes. El plan gratuito de Supabase no hace copias; el plan Pro hace una diaria.
 
-Para recuperarla en un proyecto nuevo: ejecuta la migración, luego `datos.sql` con `psql` (reemplaza lo que haya) y sube las fotos al bucket `productos`. Si cambió la dirección del proyecto de Supabase, reemplázala antes en `datos.sql`. Las contraseñas no van en la copia: cada persona crea otra con «Olvidé mi contraseña».
+Para recuperarla en un proyecto nuevo: ejecuta la migración, luego `datos.sql` con `psql` (reemplaza lo que haya) y sube las fotos al bucket `productos`. Si cambió la dirección del proyecto de Supabase, reemplázala antes en `datos.sql`. Las contraseñas no van en la copia: pon la del administrador como se explica en «Puesta en marcha» y él pone las demás en «Equipo».
 
 ## Libro de Reclamaciones
 

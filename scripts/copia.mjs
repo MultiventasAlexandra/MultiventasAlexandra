@@ -25,7 +25,7 @@ async function todas(tabla) {
 const carpeta = `copias/${new Date().toLocaleString("sv-SE").replace(/[ :]/g, "-")}`;
 await mkdir(`${carpeta}/fotos`, { recursive: true });
 
-// Las cuentas van sin contraseña: al recuperar, cada persona crea otra con «Olvidé mi contraseña».
+// Las cuentas van sin contraseña: al recuperar, se ponen de nuevo (README).
 const cuentas = [];
 for (let page = 1; ; page++) {
   const { users } = revisar(await db.auth.admin.listUsers({ page, perPage: 1000 }), "cuentas");

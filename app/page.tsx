@@ -2,8 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import localFont from "next/font/local";
-import { BookOpen, Search } from "lucide-react";
+import { BookOpen, MessageCircle, Search } from "lucide-react";
 import { promocionesVigentes, useDb } from "@/lib/db";
 import { fotoDeCategoria, nombreTienda, pedidoReciente, portadaInicial, whatsappLink } from "@/lib/brand";
 import type { Producto, Unidad } from "@/lib/types";
@@ -15,9 +14,8 @@ import Burbuja, { lugarInicial } from "@/components/Burbuja";
 import { Foto, Logo } from "@/components/Dibujo";
 import { buscar } from "@/components/Escaner";
 import { Precio, Precios, useToast, Vacio } from "@/components/ui";
+import { letrero } from "./letrero";
 import "./tienda.css";
-
-const letrero = localFont({ src: "./bowlby.woff2", variable: "--letrero", display: "swap" });
 
 const LLAVE = "alexandra-carrito";
 type Guardada = { id: string; unidad: Unidad; q: number };
@@ -108,8 +106,12 @@ export default function Tienda() {
 
       <section><h2>Así funciona</h2><div className="pas"><div><b>Haz tu pedido</b>Solo tu nombre y tu celular, sin crear una cuenta.</div><div><b>Lo separamos</b>Si algo no hay, te escribimos antes de que vengas.</div><div><b>Pasa por él</b>Cuando te llegue el WhatsApp, ya está listo.</div></div></section>
     </main>
-    <footer className="pieweb"><div><Logo alto={70} />{t?.eslogan && <p>{t.eslogan}</p>}</div><div>{t?.nombre && t.nombre !== nombreTienda && <p>{t.nombre}</p>}{t?.direccion && <p>{t.direccion}</p>}{t?.horario && <p>{t.horario}</p>}</div><div>{t?.whatsapp && <a href={whatsappLink(t.whatsapp)} target="_blank" rel="noreferrer">Escríbenos por WhatsApp</a>}<Link href="/reclamos" className="hojas"><BookOpen className="ic" aria-hidden="true" />Libro de Reclamaciones</Link><Link href="/privacidad">Privacidad</Link><Link href="/login">Entrada del equipo</Link></div></footer>
-    {db && <Burbuja cuantos={carrito.length} total={enCarrito} lugar={lugar} onLugar={setLugar} onAbrir={() => setAbierto(true)} />}
+    <footer className="pieweb"><div className="lema"><p className="gde">{t?.eslogan || "Todo lo que buscas, en un solo lugar."}</p>
+      {t?.whatsapp && <a className="b" href={whatsappLink(t.whatsapp)} target="_blank" rel="noreferrer"><MessageCircle className="ic" aria-hidden="true" />Escríbenos por WhatsApp</a>}</div>
+      {(t?.direccion || t?.horario) && <div><h2>Visítanos</h2>{t.direccion && <p>{t.direccion}</p>}{t.horario && <p>{t.horario}</p>}</div>}
+      <nav aria-label="Ayuda"><h2>Ayuda</h2><Link href="/reclamos"><BookOpen className="ic" aria-hidden="true" />Libro de Reclamaciones</Link><Link href="/privacidad">Privacidad</Link></nav>
+      <div className="firma"><Logo alto={44} /><span>© 2026 {t?.nombre || nombreTienda}{t?.ruc && `, RUC ${t.ruc}`}</span><span>Hecho por Panda</span><Link href="/login">Entrada del equipo</Link></div></footer>
+    {carrito.length > 0 && <Burbuja cuantos={carrito.length} total={enCarrito} lugar={lugar} onLugar={setLugar} onAbrir={() => setAbierto(true)} />}
     {elige && <Cantidad producto={elige} foto boton="Agregar al carrito" onListo={(u, q) => sumarA(elige, u, q)} onCerrar={() => setElige(null)} />}
     {abierto && db && <Carrito lineas={carrito} onFijar={fijar} onVaciar={() => setGuardado([])} lado={`${lugar.izq ? "izq" : ""} ${lugar.y < 0.5 ? "alto" : ""}`} onCerrar={() => setAbierto(false)} />}
   </div>;

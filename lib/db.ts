@@ -235,7 +235,7 @@ async function unaVez<T>(que: string, operacion: (clave: string) => Promise<T>):
 
 export async function login(email: string, password: string) {
   const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
-  if (error) fail(error.code === "invalid_credentials" ? "Email o contraseña incorrectos" : "No se pudo iniciar sesión. Inténtalo de nuevo en un momento.");
+  if (error) fail(error.code === "invalid_credentials" ? "El correo o la contraseña no son correctos" : "No se pudo iniciar sesión. Inténtalo de nuevo en un momento.");
   await refrescar();
   const yo = state?.usuarios.find((u) => u.id === state?.usuarioId);
   if (yo?.estado === "activo") return;
@@ -561,16 +561,3 @@ export async function saveTienda(input: Tienda) {
 export type ReclamoInput = Record<"tipo" | "nombre" | "documento" | "domicilio" | "telefono" | "email" | "apoderado" | "bien" | "monto" | "descripcion" | "detalle" | "pedido", string>;
 export const registrarReclamo = (p: ReclamoInput): Promise<Reclamo> => unaVez("reclamo", (p_clave) => guardar(supabase.rpc("registrar_reclamo", { p, p_clave }), ["reclamos"]));
 export const responderReclamo = (id: string, respuesta: string): Promise<Reclamo> => guardar(supabase.rpc("responder_reclamo", { p_id: id, p_respuesta: respuesta }), ["reclamos"]);
-
-// ───────────────────────── Contraseña ─────────────────────────
-
-/** Manda el enlace para crear otra contraseña. No dice si el correo existe. */
-export async function pedirClave(email: string) {
-  const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${location.origin}/clave` });
-  if (error) fail(error.status === 429 ? "Ya pediste el enlace hace poco. Espera un momento." : "No se pudo enviar el correo. Inténtalo de nuevo en un momento.");
-}
-export async function cambiarClave(password: string) {
-  const { error } = await supabase.auth.updateUser({ password });
-  if (error) fail(error.code === "same_password" ? "Esa ya era tu contraseña. Escribe otra." : error.code === "weak_password" ? "Esa contraseña es muy fácil. Usa al menos 8 caracteres, con letras y números." : "El enlace venció. Pide otro desde la entrada.");
-  await refrescar();
-}
