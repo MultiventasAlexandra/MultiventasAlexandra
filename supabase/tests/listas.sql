@@ -43,6 +43,14 @@ begin
   perform pg_temp.falla(format('select public.registrar_venta(%L, 0, %L, null, %L, %L, %L)', jsonb_build_array(jsonb_build_object('productoId', leche, 'unidad', 'und', 'cantidad', 3)), '[{"metodo":"yape","monto":12}]', '', '', k), 'acaba de cambiar la lista');
   v := public.registrar_venta(jsonb_build_array(jsonb_build_object('productoId', leche, 'unidad', 'und', 'cantidad', 3), jsonb_build_object('productoId', papa, 'unidad', 'kg', 'cantidad', 0.25)), 0, '[{"metodo":"yape","monto":12.5}]', null, '', '', k);
   assert v.vendedor = 'Ana' and (select "ventaId" from public.tickets where id = k) = v.id;
+  -- Extranjero: la lista y la venta guardan su carné; uno mal escrito no pasa.
+  t := public.mover_ticket(gen_random_uuid(), gen_random_uuid(), '[]', 'Marie', 'CE0012345678');
+  assert t."clienteDocumento" = 'CE0012345678', t::text;
+  v2 := public.registrar_venta(jsonb_build_array(jsonb_build_object('productoId', leche, 'unidad', 'und', 'cantidad', 1)), 0, '[{"metodo":"yape","monto":4}]', null, 'Marie', '001234567');
+  assert v2."clienteDocumento" = '001234567';
+  perform pg_temp.falla(format('select public.registrar_venta(%L, 0, %L, null, %L, %L)', jsonb_build_array(jsonb_build_object('productoId', leche, 'unidad', 'und', 'cantidad', 1)), '[{"metodo":"yape","monto":4}]', 'Marie', '4567891A'), 'carné');
+  perform public.subir_venta(envio, 'S-777778', 0, jsonb_build_array(jsonb_build_object('productoId', leche, 'nombre', 'Leche', 'codigo', null, 'unidad', 'und', 'precio', 4, 'cantidad', 1, 'base', 1)), 0, '[{"metodo":"efectivo","monto":4}]', null, 'Marie', '001234567');
+  assert (select "clienteDocumento" from public.ventas where id = envio) = '001234567';
   -- Ya cobrada: no se le agrega nada ni se cobra otra vez.
   perform pg_temp.soy(luis);
   t := public.mover_ticket(k, gen_random_uuid(), jsonb_build_array(jsonb_build_object('id', leche, 'unidad', 'und', 'd', 9)));

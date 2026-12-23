@@ -48,7 +48,7 @@ export default function ReportesPage() {
   const filas = (l: { nombre: string; n: number }[]) => { const max = Math.max(1, ...l.map((x) => x.n)); return l.filter((x) => x.n > 0).sort((a, b) => b.n - a.n).map((x) => <div key={x.nombre}><span>{x.nombre}</span><span>{soles(x.n)}</span><i style={{ "--w": `${(x.n / max) * 100}%` } as React.CSSProperties} /></div>); };
   const exportar = async () => {
     if (!periodo) return;
-    try { const fin = new Date(periodo.hasta.getTime() - 1); downloadCsv(`ventas-${dayKey(desde)}-a-${dayKey(fin)}.csv`, [["Código", "Fecha", "Hora", "Cliente", "DNI", "Atendió", "Pago", "Descuento", "Redondeo", "Total", "Devuelto", "Costo", "Anulada"], ...(await exportarVentas(desde, periodo.hasta, texto)).map((v) => [v.codigo, formatDate(v.fecha), formatTime(v.fecha), v.clienteNombre, v.clienteDocumento, v.vendedor, textoPagos(v.pagos), v.descuento, v.redondeo, v.total, v.devuelto, v.costo, v.anulada ? "Sí" : "No"])]); setError(""); } catch (e) { setError(mensajeDe(e)); }
+    try { const fin = new Date(periodo.hasta.getTime() - 1); downloadCsv(`ventas-${dayKey(desde)}-a-${dayKey(fin)}.csv`, [["Código", "Fecha", "Hora", "Cliente", "DNI o carné", "Atendió", "Pago", "Descuento", "Redondeo", "Total", "Devuelto", "Costo", "Anulada"], ...(await exportarVentas(desde, periodo.hasta, texto)).map((v) => [v.codigo, formatDate(v.fecha), formatTime(v.fecha), v.clienteNombre, v.clienteDocumento, v.vendedor, textoPagos(v.pagos), v.descuento, v.redondeo, v.total, v.devuelto, v.costo, v.anulada ? "Sí" : "No"])]); setError(""); } catch (e) { setError(mensajeDe(e)); }
   };
   const cambio = r?.antes ? Math.round((r.total / r.antes - 1) * 100) : null;
 

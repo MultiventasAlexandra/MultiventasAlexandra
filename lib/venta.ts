@@ -17,6 +17,10 @@ export function leeN(texto: string | number): number {
   return t ? Number(t) : NaN;
 }
 
+/** DNI, o carné de extranjería: se distinguen por el largo. La base repite la regla. */
+export const documentoValido = (d: string) => /^(\d{8}|[A-Z0-9]{9,12})$/.test(d);
+export const tipoDocumento = (d: string) => (d.length > 8 ? "Carné ext." : "DNI");
+
 export const pesa = (p: { modo: Modo }) => p.modo === "kg" || p.modo === "kgbolsita";
 
 export interface Presentacion { unidad: Unidad; precio: number; eq: number }

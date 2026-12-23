@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { Printer } from "lucide-react";
 import { buscarDni, registrarVenta, saveCliente, traerVentas, turnoAbierto, useDb, useSinConexion } from "@/lib/db";
 import type { LineaTicket, Producto, Ticket, Unidad } from "@/lib/types";
-import { cantidad, gasto, importe, leeN, llano, plural, porUnidad, presentaciones, round2, sumar, textoStock } from "@/lib/venta";
+import { cantidad, documentoValido, gasto, importe, leeN, llano, plural, porUnidad, presentaciones, round2, sumar, textoStock } from "@/lib/venta";
 import { enLista, formatTime, mensajeDe, soles } from "@/lib/utils";
 import Cantidad from "@/components/Cantidad";
 import Escaner, { buscar, hallar } from "@/components/Escaner";
@@ -33,6 +33,8 @@ export default function VentasPage() {
     traerVentas({ id }, 1).then(({ ventas: [v] }) => setAviso({ texto: v ? `${v.vendedor} ya cobró esta lista: ${v.codigo}, ${soles(v.total)}` : "Esta lista ya se cobró" }), () => setAviso({ texto: "Esta lista ya se cobró en otro equipo" }));
   });
   const { cliente, setCliente, otras } = lista;
+  /** La lista cuyo cliente se marcó como extranjero: así la siguiente vuelve a pedir DNI. */
+  const [extranjero, setExtranjero] = useState("");
   const [texto, setTexto] = useState("");
   const [cat, setCat] = useState("");
   const [aviso, setAviso] = useState<{ texto: string; codigo?: string } | null>(null);
@@ -58,15 +60,17 @@ export default function VentasPage() {
   const total = round2(subtotal - desc);
   const pago = usePagos(total, "efectivo", true);
   const nombre = cliente.nombre.trim();
-  // Por DNI; si nadie lo tiene, por nombre entre los que se registraron sin DNI.
+  const carne = extranjero === lista.id || cliente.dni.length > 8, documento = carne ? "Carné de extranjería" : "DNI";
+  const docValido = documentoValido(cliente.dni) && carne === cliente.dni.length > 8;
+  // Por documento; si nadie lo tiene, por nombre entre los que se registraron sin él.
   const conDni = db.clientes.filter((c) => cliente.dni && c.documento === cliente.dni);
   const conocidos = conDni.length ? conDni : db.clientes.filter((c) => nombre && llano(c.nombre) === llano(nombre) && (!cliente.dni || !c.documento));
   const conocido = conocidos[0];
   const fiado = total > 0 && pago.lista.includes("fiado") ? pago.pagos.find((p) => p.metodo === "fiado")?.monto ?? 0 : 0;
 
-  /** Toda venta lleva nombre y DNI. Lleva el cursor a lo que falta y devuelve el aviso. */
+  /** Toda venta lleva nombre y DNI o carné. Lleva el cursor a lo que falta y devuelve el aviso. */
   const faltaCliente = () => {
-    const [campo, falta] = cliente.dni.length !== 8 ? ["DNI", "Escribe el DNI del cliente, de 8 dígitos"] : !nombre ? ["Nombre del cliente", "Escribe el nombre del cliente"] : ["", ""];
+    const [campo, falta] = !docValido ? [documento, carne ? "Escribe el carné del cliente, de 9 a 12 letras o números" : "Escribe el DNI del cliente, de 8 dígitos"] : !nombre ? ["Nombre del cliente", "Escribe el nombre del cliente"] : ["", ""];
     const caja = campo && document.querySelector<HTMLInputElement>(`#cobro [aria-label="${campo}"]`);
     if (caja) { caja.focus({ preventScroll: true }); caja.scrollIntoView({ block: "center" }); }
     return falta;
@@ -114,6 +118,7 @@ export default function VentasPage() {
   const buscarNombre = async () => {
     const c = db.clientes.find((x) => x.documento && x.documento === cliente.dni);
     if (c) return setCliente({ dni: cliente.dni, nombre: c.nombre });
+    if (carne) return setError("Escribe el nombre del cliente: ese carné no está registrado");
     try { setCliente({ dni: cliente.dni, nombre: await buscarDni(cliente.dni) }); setError(""); } catch (e) { setError(mensajeDe(e)); }
   };
 
@@ -127,7 +132,7 @@ export default function VentasPage() {
     if (yo.rol !== "admin" && desc > round2((subtotal * tope) / 100)) return setError(`Tu descuento máximo es ${tope} %, o sea ${soles((subtotal * tope) / 100)}. Pídele a un administrador que lo cobre.`);
     if (fiado && sinRed) return setError("Sin internet no se puede fiar, porque no se ve cuánto debe el cliente. Cobra con otro medio");
     if (fiado && !conocido) return setError("Registra al cliente para fiarle");
-    if (fiado && conocidos.length > 1) return setError(`Hay ${conocidos.length} clientes que se llaman ${nombre}. Ponle su DNI al correcto en Clientes`);
+    if (fiado && conocidos.length > 1) return setError(`Hay ${conocidos.length} clientes que se llaman ${nombre}. Ponle su documento al correcto en Clientes`);
     setCobrando(true); setError("");
     lista.cobrar(true);
     try {
@@ -190,8 +195,9 @@ export default function VentasPage() {
     </div>
       <form className="cobro" id="cobro" aria-label="Cobro" noValidate onSubmit={(e) => { e.preventDefault(); void cobrar(); }}>
         <fieldset><legend>Cliente</legend>
-          <div className="fila"><input className="in" inputMode="numeric" maxLength={8} required aria-label="DNI" placeholder="DNI" value={cliente.dni} onChange={(e) => setCliente({ ...cliente, dni: e.target.value.replace(/\D/g, "") })} /><button className="b" type="button" disabled={cliente.dni.length !== 8} onClick={buscarNombre}>Buscar DNI</button></div>
-          <input className="in" list="clientes" required aria-label="Nombre del cliente" placeholder="Nombre del cliente" maxLength={120} value={cliente.nombre} onChange={(e) => setCliente({ ...cliente, nombre: e.target.value })} />
+          <Chips label="Documento del cliente" valor={carne ? "carne" : "dni"} onChange={(v) => { setExtranjero(v === "carne" ? lista.id : ""); setCliente({ ...cliente, dni: "" }); setError(""); }} opciones={[["dni", "DNI"], ["carne", "Carné de extranjería"]]} />
+          <div className="fila"><input className="in" inputMode={carne ? "text" : "numeric"} maxLength={carne ? 12 : 8} required autoComplete="off" aria-label={documento} placeholder={documento} value={cliente.dni} onChange={(e) => { setCliente({ ...cliente, dni: e.target.value.toUpperCase().replace(carne ? /[^A-Z0-9]/g : /\D/g, "") }); setError(""); }} /><button className="b" type="button" disabled={!docValido} onClick={buscarNombre}>Buscar{!carne && " DNI"}</button></div>
+          <input className="in" list="clientes" required aria-label="Nombre del cliente" placeholder="Nombre del cliente" maxLength={120} value={cliente.nombre} onChange={(e) => { setCliente({ ...cliente, nombre: e.target.value }); setError(""); }} />
           {lineas.length > 0 && error.startsWith("Escribe el ") && <Err>{error}</Err>}
           <datalist id="clientes">{db.clientes.map((c) => <option key={c.id} value={c.nombre}>{c.telefono}</option>)}</datalist></fieldset>
         <Medios de={pago} fiar />

@@ -1,7 +1,7 @@
 import { nombreTienda } from "@/lib/brand";
 import { useDb } from "@/lib/db";
 import type { ItemVenta, Pago, Pedido, Venta } from "@/lib/types";
-import { cantidad, plural, porUnidad } from "@/lib/venta";
+import { cantidad, plural, porUnidad, tipoDocumento } from "@/lib/venta";
 import { formatDate, formatTime, soles } from "@/lib/utils";
 import { Logo } from "./Dibujo";
 import { Barras, medios, Precio } from "./ui";
@@ -19,7 +19,7 @@ export default function Comanda({ de }: { de: Venta | Pedido }) {
     <header><Logo alto={50} className="negro" />{t.nombre !== nombreTienda && <p className="t2">{t.nombre}</p>}{t.ruc && <p>RUC {t.ruc}</p>}{t.direccion && <p>{t.direccion}</p>}{t.whatsapp && <p>WhatsApp {t.whatsapp.replace(/^51(?=\d{9}$)/, "")}</p>}</header>
     <div className="num"><span>{pedido ? "Pedido" : "Comanda"}</span><span>{de.codigo}</span></div>
     <dl><dt>Fecha</dt><dd>{formatDate(de.fecha)} {formatTime(de.fecha)}</dd>{quien && <><dt>Atendió</dt><dd>{quien}</dd></>}<dt>Cliente</dt><dd>{de.clienteNombre}</dd>
-      {pedido ? <><dt>Celular</dt><dd>{de.clienteTelefono}</dd><dt>Entrega</dt><dd>Recojo en tienda</dd></> : de.clienteDocumento && <><dt>DNI</dt><dd>{de.clienteDocumento}</dd></>}</dl>
+      {pedido ? <><dt>Celular</dt><dd>{de.clienteTelefono}</dd><dt>Entrega</dt><dd>Recojo en tienda</dd></> : de.clienteDocumento && <><dt>{tipoDocumento(de.clienteDocumento)}</dt><dd>{de.clienteDocumento}</dd></>}</dl>
     <div className="its">{items.map((i, n) => <div className="it" key={n}><b>{i.nombre}</b><b>{i.importe.toFixed(2)}</b>
       <small><strong>{i.unidad === "und" ? `${i.cantidad} und` : cantidad(i.unidad, i.cantidad)}</strong> × {soles(i.precio)} {porUnidad(i.unidad) || "c/u"}</small>{i.codigo && <small>{i.codigo}</small>}{i.devuelta ? <small>Devolvió {i.unidad === "und" ? `${i.devuelta} und` : cantidad(i.unidad, i.devuelta)}</small> : null}</div>)}</div>
     <div>{plural(items.length, "producto")}</div>

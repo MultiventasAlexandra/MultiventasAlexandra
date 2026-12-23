@@ -4,7 +4,7 @@ Punto de venta, inventario, caja y tienda en línea con recojo en tienda. Next.j
 
 - **Tienda** (`/`): productos por unidad, kilo o bolsita, carrito, cupones y pedido para recoger. No hay delivery.
 - **Panel** (`/dashboard`): vender con lector o cámara, comanda de 80 mm, pedidos, caja, productos y categorías, mercadería, lista de compras, clientes, cupones, equipo, reportes y datos de la tienda.
-- **Cliente**: toda venta del mostrador lleva nombre y DNI. Con el DNI se busca el nombre; si no sale, se escribe a mano.
+- **Cliente**: toda venta del mostrador lleva nombre y DNI, o carné de extranjería (9 a 12 letras o números). Con el DNI se busca el nombre; si no sale, se escribe a mano.
 - **Listas entre varios**: lo que alguien escanea aparece en Vender de los demás equipos como lista por cobrar. Cualquiera la abre, ayuda o la cobra; se ve quién la armó, quién escaneó cada producto y qué cajero cobró. Nada de eso sale en la comanda.
 - **Pedidos**: el vendedor lo toma, marca lo que encontró y lo deja listo. Se abre WhatsApp con el aviso escrito y solo falta enviarlo.
 - **Fiado**: al vender se elige «Fiado» y queda en la cuenta del cliente; en Clientes se cobra, se anota lo del cuaderno viejo y se ve cada movimiento. El tope por cliente se pone en «Mi tienda».
