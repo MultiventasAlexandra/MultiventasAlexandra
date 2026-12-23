@@ -11,7 +11,7 @@ import { cuando, mensajeDe, soles } from "@/lib/utils";
 import Comanda, { imprimir } from "@/components/Comanda";
 import { Foto } from "@/components/Dibujo";
 import { useGuardado } from "@/components/useGuardado";
-import { Chips, Dialogo, Err, Medios, Precio, usePagos, useToast, Vacio } from "@/components/ui";
+import { Chips, Dialogo, Err, Medios, Precio, SeAnota, usePagos, useToast, Vacio } from "@/components/ui";
 
 const estados: Record<EstadoPedido, string> = { pendiente: "Nuevo", preparando: "Preparando", listo: "Listo para recoger", entregado: "Entregado", cancelado: "Cancelado" };
 
@@ -49,6 +49,8 @@ function Detalle({ pedido: p, onCerrar }: { pedido: Pedido; onCerrar: () => void
   const [error, setError] = useState("");
   const [ocupado, setOcupado] = useState(false);
   const pago = usePagos(p.total, "yape", true);
+  const fiado = pago.pagos.find((x) => x.metodo === "fiado")?.monto ?? 0;
+  const cliente = db.clientes.find((c) => c.id === p.clienteId);
   const preparando = p.estado === "preparando";
   const est = p.items.map((i, n) => comparar(i.cantidad, hay[n], (x) => cantidad(i.unidad, x)));
   const faltan = p.items.flatMap((i, n) => (est[n].k === "fa" ? [`${i.nombre} (${leeN(hay[n]) ? `solo hay ${cantidad(i.unidad, leeN(hay[n]))}` : "no hay"})`] : []));
@@ -90,6 +92,7 @@ function Detalle({ pedido: p, onCerrar }: { pedido: Pedido; onCerrar: () => void
         : <span className="im">{falto && <span className="es">{i.cantidad ? `Solo ${cantidad(i.unidad, i.cantidad)}` : "No hay"}</span>}{soles(i.importe)}</span>}</div>; })}</div>
     <div className="res"><span className="m">{preparando ? "Con lo que encontraste" : p.descuento > 0 ? `Con descuento de ${soles(p.descuento)}` : "Total"}</span><Precio v={preparando ? encontrado : p.estado === "listo" ? pago.aPagar : p.total} /></div>
     {p.estado === "listo" && <Medios de={pago} fiar />}
+    {p.estado === "listo" && fiado > 0 && (cliente ? <SeAnota a={cliente} fiado={fiado}>{llano(cliente.nombre) !== llano(p.clienteNombre) && ` El pedido está a nombre de ${p.clienteNombre}: confirma que sea la misma persona.`}</SeAnota> : <p className="t li fia">Este cliente ya no está registrado, así que no se le puede fiar.</p>)}
     <Err>{error}</Err>
     <div className="acc">
       {p.estado === "pendiente" && <button type="button" className="b p" disabled={ocupado} onClick={() => hacer(() => cambiarEstadoPedido(p.id, "preparando"), `Tomaste el pedido ${p.codigo}`)}>Tomar pedido</button>}

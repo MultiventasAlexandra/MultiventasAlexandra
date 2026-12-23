@@ -348,7 +348,7 @@ export function deletePromocion(id: string) {
 // ───────────────────────── Clientes ─────────────────────────
 
 export async function saveCliente(input: Omit<Cliente, "id" | "creado" | "deuda">, id?: string): Promise<Cliente> {
-  const fila = { ...input, nombre: input.nombre.trim(), telefono: input.telefono.replace(/\D/g, "") };
+  const fila = { ...input, nombre: input.nombre.trim() };
   if (!fila.nombre) fail("Escribe el nombre del cliente");
   return guardar(id ? supabase.from("clientes").update(fila).eq("id", id).select().single() : supabase.from("clientes").insert(fila).select().single(), ["clientes"]);
 }

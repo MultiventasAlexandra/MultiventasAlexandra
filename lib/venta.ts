@@ -87,7 +87,8 @@ export function comparar(esperado: number, texto: string, enTexto: (n: number) =
 const digito = (d: string) => String((10 - ([...d].reverse().reduce((t, n, i) => t + Number(n) * (i % 2 ? 1 : 3), 0) % 10)) % 10);
 export const codigoValido = (c: string) => /^(\d{8}|\d{12,14})$/.test(c) && digito(c.slice(0, -1)) === c.at(-1);
 /** Un mismo UPC se lee con 12 o 13 dígitos según el lector. */
-export const mismoCodigo = (a: string | null, b: string) => Boolean(a) && a!.replace(/^0+/, "") === b.replace(/^0+/, "");
+export const sinCeros = (c: string) => c.replace(/^0+/, "");
+export const mismoCodigo = (a: string | null, b: string) => Boolean(a) && sinCeros(a!) === sinCeros(b);
 /** Código interno (prefijo 2, reservado para uso de la tienda). */
 export function generarCodigo(azar = Math.random()) { const b = "20" + String(Math.floor(azar * 1e10)).padStart(10, "0"); return b + digito(b); }
 

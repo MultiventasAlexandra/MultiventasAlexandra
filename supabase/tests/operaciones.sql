@@ -244,6 +244,40 @@ do $$ declare c public.compras; i public.ingresos; begin
   perform pg_temp.falla($q$select public.registrar_egreso('Pasaje', 1, '[{"metodo":"efectivo","monto":1}]')$q$, 'solo hay S/ 0.00');
 end $$;
 
+-- Cupón apartado al pedir, celulares con 51 y lo quitado de la lista de compras.
+do $$ declare a uuid; b uuid; i jsonb := '[{"productoId":"20000000-0000-0000-0000-000000000001","unidad":"und","cantidad":1}]'; s int; begin
+  perform pg_temp.soy('00000000-0000-0000-0000-00000000000a');
+  a := (public.crear_pedido('Luz', '+51 977 666 555', '', 'DIEZ', i)).id;
+  perform pg_temp.falla(format('select public.crear_pedido(''Sol'', ''966555444'', '''', ''DIEZ'', %L)', i), 'límite de usos');
+  perform public.cambiar_estado_pedido(a, 'cancelado');
+  a := (public.crear_pedido('Luz', '0051977666555', '', 'DIEZ', i)).id; b := (public.crear_pedido('Luz', '977666555', '', '', i)).id;
+  perform public.cambiar_estado_pedido(a, 'preparando'); perform public.cambiar_estado_pedido(b, 'preparando');
+  assert (select usos from public.promociones where codigo = 'DIEZ') = 1, 'tomarlo no lo cuenta otra vez';
+  assert (select count(*) from public.clientes where telefono = '977666555') = 1 and not exists (select 1 from public.clientes where telefono like '51%');
+  assert (select count(distinct "clienteId") from public.pedidos where id in (a, b)) = 1;
+  perform pg_temp.falla($q$insert into public.clientes (nombre, telefono) values ('Otra', '+51977666555')$q$, 'clientes_telefono_unico');
+  perform public.cambiar_estado_pedido(a, 'cancelado'); perform public.cambiar_estado_pedido(b, 'cancelado');
+  assert (select usos from public.promociones where codigo = 'DIEZ') = 0;
+
+  -- Quitado sigue quitado mientras solo baja; vuelve al agotarse o al reponerse por encima del mínimo.
+  s := (select stock from public.productos where nombre = 'Taza');
+  update public.productos set "stockMinimo" = 5 where nombre = 'Taza';
+  perform public.ajustar_stock('20000000-0000-0000-0000-000000000001', 'ajuste', 3, '');
+  insert into public.lista ("productoId", nombre, oculto) values ('20000000-0000-0000-0000-000000000001', 'Taza', true);
+  perform public.ajustar_stock('20000000-0000-0000-0000-000000000001', 'ajuste', 2, '');
+  assert (select oculto from public.lista where nombre = 'Taza');
+  perform public.ajustar_stock('20000000-0000-0000-0000-000000000001', 'ajuste', 0, '');
+  assert not exists (select 1 from public.lista where nombre = 'Taza');
+  insert into public.lista ("productoId", nombre, oculto) values ('20000000-0000-0000-0000-000000000001', 'Taza', true);
+  perform public.ajustar_stock('20000000-0000-0000-0000-000000000001', 'ajuste', 9, '');
+  assert not exists (select 1 from public.lista where nombre = 'Taza');
+  insert into public.lista ("productoId", nombre) values ('20000000-0000-0000-0000-000000000001', 'Taza');
+  perform public.ajustar_stock('20000000-0000-0000-0000-000000000001', 'ajuste', s, '');
+  assert exists (select 1 from public.lista where nombre = 'Taza'), 'lo anotado a mano no se borra';
+  delete from public.lista where nombre = 'Taza';
+  perform pg_temp.soy('00000000-0000-0000-0000-0000000000a1');
+end $$;
+
 -- Cierre: 100 − 95 − 5 = 0 esperado; se cuentan 2.
 do $$ declare t public.turnos; v_id uuid := (select id from public.turnos where cerrado is null); begin
   perform pg_temp.falla(format('select public.cerrar_caja(%L, 2)', v_id), 'no cuadra');
@@ -266,6 +300,6 @@ select pg_temp.falla($q$insert into public.usuarios (id, nombre, email, rol) val
 select pg_temp.falla($q$insert into public.categorias (nombre) values ('Hack')$q$, 'row-level security');
 
 reset role;
-do $$ begin assert public.codigo('V-', 7) = 'V-0007' and public.codigo('V-', 12345) = 'V-12345'; end $$;
+do $$ begin assert public.codigo('V-', 7) = 'V-0007' and public.codigo('V-', 12345) = 'V-12345'; assert public.celular('5112345678') = '5112345678' and public.celular('519876543') = '519876543', 'un fijo o un número corto no se recorta'; end $$;
 select 'OK: operaciones y permisos' as resultado;
 rollback;

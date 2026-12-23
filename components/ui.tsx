@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
-import type { Metodo, Pago, Producto } from "@/lib/types";
+import type { Cliente, Metodo, Pago, Producto } from "@/lib/types";
 import { barras, leeN, porUnidad, presentaciones, round2, sumar } from "@/lib/venta";
 import { soles } from "@/lib/utils";
 
@@ -87,6 +87,10 @@ export function Medios({ de, fiar }: { de: ReturnType<typeof usePagos>; fiar?: b
       {!Number.isNaN(vuelto) && <div role="status"><span>{vuelto < 0 ? "Todavía falta" : "Vuelto"}</span><b className="gde">{soles(Math.abs(vuelto))}</b></div>}</div>}
   </fieldset>;
 }
+
+/** A quién se le anota un fiado y en cuánto queda su cuenta. */
+export const SeAnota = ({ a, fiado, children }: { a: Cliente; fiado: number; children?: React.ReactNode }) =>
+  <p className="t li fia">Se anota a <b>{a.nombre}</b>{a.telefono && ` (${a.telefono})`}. {a.deuda ? `Ya debe ${soles(a.deuda)} y quedaría en` : "Quedaría debiendo"} {soles(a.deuda + fiado)}.{children}</p>;
 
 // ───────────── Avisos ─────────────
 

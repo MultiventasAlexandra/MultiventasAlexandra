@@ -91,6 +91,13 @@ create table public.clientes (
   creado timestamptz not null default now(),
   actualizado timestamptz not null default now()
 );
+/** Solo dígitos y, si es un celular peruano, sin el 51: así cada número es un solo cliente. */
+create function public.celular(p text) returns text
+language sql immutable set search_path = '' as $$ select regexp_replace(regexp_replace(coalesce(p, ''), '\D', '', 'g'), '^(00)?51(9\d{8})$', '\2') $$;
+create function public.limpiar_celular() returns trigger
+language plpgsql security definer set search_path = '' as $$ begin new.telefono := public.celular(new.telefono); return new; end $$;
+create trigger clientes_celular before insert or update of telefono on public.clientes
+  for each row execute function public.limpiar_celular();
 create trigger clientes_actualizado before update on public.clientes
   for each row execute function public.marcar_actualizado();
 create unique index clientes_telefono_unico on public.clientes (telefono) where telefono <> '';
@@ -249,6 +256,18 @@ create table public.lista (
   oculto boolean not null default false,
   creado timestamptz not null default now()
 );
+
+/** Lo que se quitó de la lista puede volver a salir si se repuso y baja otra vez, o si se agota. */
+create function public.mostrar_en_lista() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if new.stock > new."stockMinimo" or (new.stock = 0 and old.stock > 0) then
+    delete from public.lista where "productoId" = new.id and oculto;
+  end if;
+  return null;
+end $$;
+create trigger productos_a_la_lista after update of stock, "stockMinimo" on public.productos
+  for each row execute function public.mostrar_en_lista();
 
 create table public.compras (
   id uuid primary key default gen_random_uuid(),
@@ -574,7 +593,7 @@ create function public.crear_pedido(
 ) returns public.pedidos
 language plpgsql security definer set search_path = '' as $$
 declare
-  v_tel text := regexp_replace(coalesce(p_telefono, ''), '\D', '', 'g');
+  v_tel text := public.celular(p_telefono);
   v_nombre text := btrim(coalesce(p_nombre, ''));
   v_cupon text := upper(btrim(coalesce(p_cupon, '')));
   v_hoy date := (now() at time zone 'America/Lima')::date;
@@ -605,7 +624,7 @@ begin
   v_sub := public.subtotal_de(v_items);
 
   if v_cupon <> '' then
-    select * into v_promo from public.promociones where codigo = v_cupon and activa;
+    select * into v_promo from public.promociones where codigo = v_cupon and activa for update;
     if not found then raise exception 'El cupón no existe o no está activo'; end if;
     if v_hoy not between v_promo."fechaInicio" and v_promo."fechaFin" then raise exception 'El cupón no está vigente'; end if;
     if v_promo."limiteUsos" > 0 and v_promo.usos >= v_promo."limiteUsos" then raise exception 'El cupón ya alcanzó su límite de usos'; end if;
@@ -613,7 +632,8 @@ begin
     v_desc := least(v_sub, round(case when v_promo.tipo = 'porcentaje' then v_sub * v_promo.valor / 100 else v_promo.valor end, 2));
   end if;
 
-  -- El cupón se gasta y el cliente se registra recién cuando alguien del equipo toma el pedido.
+  -- El cupón se aparta desde ya, para no pasar su límite; vuelve si se cancela. El cliente se registra cuando alguien toma el pedido.
+  update public.promociones set usos = usos + 1 where id = v_promo.id;
   insert into public.pedidos ("clienteNombre", "clienteTelefono", items, subtotal, descuento, total, cupon, notas)
   values (v_nombre, v_tel, v_items, v_sub, v_desc, v_sub - v_desc, nullif(v_cupon, ''), btrim(coalesce(p_notas, '')))
   returning * into v_pedido;
@@ -639,10 +659,9 @@ begin
     insert into public.clientes (nombre, telefono, notas) values (v."clienteNombre", v."clienteTelefono", 'Registrado desde la tienda web')
     on conflict (telefono) where telefono <> '' do nothing;
     select id into v."clienteId" from public.clientes where telefono = v."clienteTelefono";
-    update public.promociones set usos = usos + 1 where codigo = v.cupon;
   elsif p_estado = 'cancelado' then
     if v.estado = 'listo' then perform public.mover_stock(v_items, 1, 'Pedido ' || v.codigo || ' cancelado', v_usuario); end if;
-    if v.estado <> 'pendiente' then update public.promociones set usos = greatest(0, usos - 1) where codigo = v.cupon; end if;
+    update public.promociones set usos = greatest(0, usos - 1) where codigo = v.cupon;
   elsif p_estado = 'entregado' then
     if v.estado <> 'listo' then raise exception 'Primero marca el pedido como listo'; end if;
     v_red := public.redondeo_de(p_pagos, v.total);

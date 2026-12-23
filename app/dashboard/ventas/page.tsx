@@ -15,7 +15,7 @@ import type { Cambio } from "@/components/Devolver";
 import { useYo } from "@/components/Sesion";
 import VentaDialogo from "@/components/VentaDialogo";
 import { useGuardado } from "@/components/useGuardado";
-import { Chips, Err, Medios, Precio, usePagos } from "@/components/ui";
+import { Chips, Err, Medios, Precio, SeAnota, usePagos } from "@/components/ui";
 
 type Linea = { id: string; unidad: Unidad; q: number };
 
@@ -156,7 +156,7 @@ export default function VentasPage() {
           <input className="in" list="clientes" aria-label="Nombre del cliente" placeholder="Consumidor final" maxLength={120} value={cliente.nombre} onChange={(e) => setCliente({ ...cliente, nombre: e.target.value })} />
           <datalist id="clientes">{db.clientes.map((c) => <option key={c.id} value={c.nombre}>{c.telefono}</option>)}</datalist></fieldset>
         <Medios de={pago} fiar />
-        {pago.lista.includes("fiado") && (conocido ? <p className="t li fia">Se anota a <b>{conocido.nombre}</b>{conocido.telefono && ` (${conocido.telefono})`}. {conocido.deuda ? `Ya debe ${soles(conocido.deuda)} y quedaría en` : "Quedaría debiendo"} {soles(conocido.deuda + fiado)}.</p>
+        {pago.lista.includes("fiado") && (conocido ? <SeAnota a={conocido} fiado={fiado} />
           : nombre ? <div className="t li fia pila"><p>{nombre} no está registrado. Para fiarle hace falta su celular.</p><div className="fila"><input className="in" type="tel" inputMode="tel" maxLength={9} aria-label="Celular del cliente" placeholder="Celular" value={celular} onChange={(e) => { setCelular(e.target.value.replace(/\D/g, "")); setError(""); }} /><button type="button" className="b" onClick={registrar}>Registrar</button></div></div> : <p className="t li fia">Escribe arriba el nombre del cliente al que le fías.</p>)}
         {cambio && <div className="aviso exito cambio"><span>Cambio de {cambio.codigo}: tiene <b>{soles(cambio.monto)}</b> a favor. {lineas.length > 0 && (pago.aPagar >= cambio.monto ? <>El cliente solo pone <b>{soles(pago.aPagar - cambio.monto)}</b></> : <>Entrégale <b>{soles(cambio.monto - pago.aPagar)}</b></>)}{!lineas.length && "Agrega lo que se lleva"}</span><button type="button" className="b" onClick={() => setCambio(null)}>Quitar</button></div>}
         <label className="lin"><span>Descuento</span><input className="in" inputMode="decimal" placeholder="0.00" value={descuento} onChange={(e) => setDescuento(e.target.value)} /></label>
