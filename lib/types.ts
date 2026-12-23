@@ -100,6 +100,11 @@ export interface Venta {
   pendiente?: boolean;
 }
 
+/** Lista de una venta en curso. `por`: quienes escanearon ese producto. */
+export interface LineaTicket { id: string; unidad: Unidad; q: number; por: string[] }
+export interface CambioTicket { id: string; unidad: Unidad; d: number }
+export interface Ticket { id: string; creo: string; clienteNombre: string; clienteDocumento: string; lineas: LineaTicket[]; ventaId: string | null; vistos: string[] }
+
 export interface MovimientoStock { id: string; productoId: string; tipo: "entrada" | "salida" | "ajuste"; cantidad: number; stockResultante: number; motivo: string; usuario: string; fecha: string }
 
 export interface Turno { id: string; inicial: number; abrio: string; abierto: string; cerro: string | null; cerrado: string | null; esperado: number | null; contado: number | null; motivo: string }

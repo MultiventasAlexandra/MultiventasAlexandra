@@ -4,6 +4,8 @@ Punto de venta, inventario, caja y tienda en línea con recojo en tienda. Next.j
 
 - **Tienda** (`/`): productos por unidad, kilo o bolsita, carrito, cupones y pedido para recoger. No hay delivery.
 - **Panel** (`/dashboard`): vender con lector o cámara, comanda de 80 mm, pedidos, caja, productos y categorías, mercadería, lista de compras, clientes, cupones, equipo, reportes y datos de la tienda.
+- **Cliente**: toda venta del mostrador lleva nombre y DNI. Con el DNI se busca el nombre; si no sale, se escribe a mano.
+- **Listas entre varios**: lo que alguien escanea aparece en Vender de los demás equipos como lista por cobrar. Cualquiera la abre, ayuda o la cobra; se ve quién la armó, quién escaneó cada producto y qué cajero cobró. Nada de eso sale en la comanda.
 - **Pedidos**: el vendedor lo toma, marca lo que encontró y lo deja listo. Se abre WhatsApp con el aviso escrito y solo falta enviarlo.
 - **Fiado**: al vender se elige «Fiado» y queda en la cuenta del cliente; en Clientes se cobra, se anota lo del cuaderno viejo y se ve cada movimiento. El tope por cliente se pone en «Mi tienda».
 - **Devoluciones**: desde la comanda de la venta, todo o una parte. Si era fiada, primero baja la deuda.
@@ -38,7 +40,7 @@ npm run dev
 npm test
 ```
 
-`supabase/tests/operaciones.sql` comprueba permisos, stock, pedidos y ventas, y `sin_internet.sql` las ventas enviadas después de un corte. Van en una base local recién creada y no dejan datos.
+`supabase/tests/operaciones.sql` comprueba permisos, stock, pedidos y ventas, y `sin_internet.sql` las ventas enviadas después de un corte y `listas.sql` las listas armadas entre varios. Van en una base local recién creada y no dejan datos.
 
 ## Instalar y vender sin internet
 

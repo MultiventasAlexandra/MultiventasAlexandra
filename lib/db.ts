@@ -9,7 +9,7 @@ import { useSyncExternalStore } from "react";
 import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { borrar, guardarEn, leer, leerTodo } from "./local";
 import { supabase } from "./supabase";
-import type { Categoria, Cliente, Compra, DbState, EstadoPedido, Ingreso, ItemVenta, LineaCuenta, LineaLista, Metodo, MovimientoCaja, MovimientoStock, Pago, Pedido, PedidoVisto, Producto, Promocion, Reclamo, Reporte, Tienda, Turno, Unidad, Usuario, Venta } from "./types";
+import type { CambioTicket, Categoria, Cliente, Compra, DbState, EstadoPedido, Ingreso, ItemVenta, LineaCuenta, LineaLista, Metodo, MovimientoCaja, MovimientoStock, Pago, Pedido, PedidoVisto, Producto, Promocion, Reclamo, Reporte, Ticket, Tienda, Turno, Unidad, Usuario, Venta } from "./types";
 import { dayKey, deSesion, enSesion, uuid } from "./utils";
 import { empaqueSuelto, gasto, importe, presentaciones, round2, sumar } from "./venta";
 
@@ -420,27 +420,44 @@ export async function verPedido(id: string): Promise<PedidoVisto | null> {
 
 export interface VentaInput { items: ItemInput[]; descuento: number; pagos: Pago[]; clienteId: string | null; clienteNombre: string; clienteDocumento: string }
 
-export async function registrarVenta(input: VentaInput): Promise<Venta> {
+/** `clave` es el id de su lista: viaja por los dos caminos (con y sin internet) y desde cualquier equipo, así no se cobra dos veces. */
+export async function registrarVenta(input: VentaInput, clave: string): Promise<Venta> {
   const fiado = input.pagos.some((p) => p.metodo === "fiado");
-  // La misma clave viaja por los dos caminos: si se cobró con internet y no llegó la respuesta, no se repite.
-  const clave = deSesion("clave-venta") ?? uuid();
   if (sinConexion && !fiado) return venderSinInternet(input, clave);
-  enSesion("clave-venta", clave);
   try {
     const espera = new Promise<never>((_, no) => setTimeout(() => no(new SinRespuesta()), 12000));
-    const v = await Promise.race([guardar(supabase.rpc("registrar_venta", { p_items: input.items, p_descuento: input.descuento, p_pagos: input.pagos, p_cliente: input.clienteId, p_nombre: input.clienteNombre, p_documento: input.clienteDocumento, p_clave: clave }), ["ventas", "productos", "clientes", "caja"]), espera]);
-    enSesion("clave-venta", null);
-    return v;
+    return await Promise.race([guardar(supabase.rpc("registrar_venta", { p_items: input.items, p_descuento: input.descuento, p_pagos: input.pagos, p_cliente: input.clienteId, p_nombre: input.clienteNombre, p_documento: input.clienteDocumento, p_clave: clave }), ["ventas", "productos", "clientes", "caja"]), espera]);
   } catch (e) {
     if (e instanceof SinRespuesta) {
       if (fiado) fail("Sin internet no se puede fiar, porque no se ve cuánto debe el cliente. Cobra con otro medio o espera a que vuelva.");
       return venderSinInternet(input, clave);
     }
-    enSesion("clave-venta", null);
     // La pantalla siempre reparte el total exacto: si no cuadra, es que cambió un precio.
     if (e instanceof Error && e.message.startsWith("Los pagos suman")) fail("Cambió un precio mientras vendías. Revisa el nuevo total y vuelve a cobrar.");
     throw e;
   }
+}
+
+// ───────────────────────── Listas entre varios ─────────────────────────
+
+export async function moverTicket(id: string, clave: string, cambios: CambioTicket[], cliente: { dni: string; nombre: string } | null): Promise<Ticket> {
+  const { data, error } = await supabase.rpc("mover_ticket", { p_id: id, p_clave: clave, p_cambios: cambios, p_nombre: cliente?.nombre ?? null, p_documento: cliente?.dni ?? null });
+  if (error) throw error;
+  return data;
+}
+
+/** Las listas por cobrar de las últimas 12 horas y la de este equipo, aunque ya esté cobrada. */
+export async function leerTickets(mio: string): Promise<Ticket[]> {
+  const { data, error } = await supabase.from("tickets").select("id,creo,clienteNombre,clienteDocumento,lineas,ventaId,vistos")
+    .or(`id.eq.${mio},and(ventaId.is.null,actualizado.gt.${new Date(Date.now() - 12 * 3600e3).toISOString()})`).order("creado", { ascending: false }).limit(50);
+  if (error) throw error;
+  return data;
+}
+
+/** Quién armó la lista de una venta y quiénes escanearon. Null si se vendió antes de existir las listas o sin internet. */
+export async function quienArmo(ventaId: string): Promise<{ creo: string; escanearon: string[] } | null> {
+  const { data } = await supabase.from("tickets").select("creo,lineas").eq("ventaId", ventaId).maybeSingle();
+  return data && { creo: data.creo, escanearon: [...new Set((data.lineas as Ticket["lineas"]).flatMap((l) => l.por))] };
 }
 
 // ───────────────────────── Ventas sin internet ─────────────────────────
@@ -464,7 +481,6 @@ async function venderSinInternet(input: VentaInput, id: string): Promise<Venta> 
   const local: VentaLocal = { id, venta, usuarioId: yo.id };
   // Si no se pudo guardar en el equipo no se da por cobrada: se perdería al cerrar.
   try { await guardarEn("ventas", local); } catch (e) { console.error(e); fail("Este equipo no pudo guardar la venta. Libera espacio o espera a que vuelva el internet."); }
-  enSesion("clave-venta", null);
   sinConexion = true;
   porEnviar = [...porEnviar, local];
   emit();

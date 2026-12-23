@@ -178,3 +178,5 @@ dialog.confirma{width:420px;padding:24px;text-wrap:pretty}.confirma p{margin-top
 .sincon.sincon{order:-1;position:relative;inset:auto;width:calc(100% - 32px);margin:8px auto 0;box-shadow:0 4px 16px rgb(33 26 32/.14)}.sincon .b{flex:none}.sincon>span:first-child{flex:1 1 200px}body:has(.sincon){display:flex;flex-direction:column}body:has(.app) .sincon{position:sticky;top:8px}
 .sincon[role=status]{background:var(--maracuya);color:var(--tinta)}
 .cats .mas{margin:0}
+.tick .pie{position:sticky;bottom:-20px;background:var(--papel);margin:4px -4px -20px;padding:10px 4px 20px}
+.tick .atendio{flex:1 0 100%}

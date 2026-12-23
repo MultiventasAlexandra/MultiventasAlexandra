@@ -1,7 +1,7 @@
 // Reglas de peso, presentaciones, empaques y códigos. La base repite los cálculos de dinero y manda ella;
 // aquí se usan para mostrar los importes antes de guardar (deben dar lo mismo que armar_items).
 
-import type { Metodo, Modo, Producto, Unidad, Venta } from "./types";
+import type { CambioTicket, LineaTicket, Metodo, Modo, Producto, Unidad, Venta } from "./types";
 
 type P = Pick<Producto, "modo" | "precio" | "precioBolsita" | "gramosBolsita">;
 
@@ -108,3 +108,17 @@ export function barras(t: string): string {
   v.push(v.reduce((a, n, i) => a + n * (i || 1), 0) % 103, 106);
   return v.map((n) => [...ANCHOS[n]].map((w, i) => (i % 2 ? "0" : "1").repeat(+w)).join("")).join("");
 }
+
+type EnLista = Omit<LineaTicket, "por">;
+const misma = (a: { id: string; unidad: Unidad }, b: { id: string; unidad: Unidad }) => a.id === b.id && a.unidad === b.unidad;
+/** Lo que hay que sumar o restar para pasar de `antes` a `despues`. */
+export const diferencias = (antes: EnLista[], despues: EnLista[]): CambioTicket[] =>
+  [...antes, ...despues.filter((l) => !antes.some((x) => misma(x, l)))]
+    .map((l) => ({ id: l.id, unidad: l.unidad, d: +((despues.find((x) => misma(x, l))?.q ?? 0) - (antes.find((x) => misma(x, l))?.q ?? 0)).toFixed(3) })).filter((c) => c.d).reverse();
+/** Lo mismo que hace mover_ticket en la base, para verlo antes de que responda. */
+export const aplicar = (lineas: LineaTicket[], cambios: CambioTicket[], quien: string): LineaTicket[] => cambios.reduce((t, c) => {
+  const l = t.find((x) => misma(x, c)), q = +((l?.q ?? 0) + c.d).toFixed(3), por = l?.por ?? [];
+  const nueva: LineaTicket = { id: c.id, unidad: c.unidad, q, por: c.d > 0 && !por.includes(quien) ? [...por, quien] : por };
+  if (q <= 0) return t.filter((x) => x !== l);
+  return l ? t.map((x) => (x === l ? nueva : x)) : [nueva, ...t];
+}, lineas);

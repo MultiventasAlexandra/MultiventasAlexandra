@@ -9,7 +9,7 @@ if (!url || !clave) { console.error("Faltan NEXT_PUBLIC_SUPABASE_URL y SUPABASE_
 const db = createClient(url, clave, { auth: { persistSession: false } });
 const revisar = ({ data, error }, que) => { if (error) throw new Error(`${que}: ${error.message}`); return data; };
 
-const tablas = ["usuarios", "tienda", "categorias", "productos", "empaques", "clientes", "promociones", "pedidos", "ventas", "cuenta", "movimientos", "turnos", "caja", "lista", "compras", "ingresos", "faltantes", "reclamos"];
+const tablas = ["usuarios", "tienda", "categorias", "productos", "empaques", "clientes", "promociones", "pedidos", "ventas", "tickets", "cuenta", "movimientos", "turnos", "caja", "lista", "compras", "ingresos", "faltantes", "reclamos"];
 const secuencias = { pedido_seq: "pedidos", venta_seq: "ventas", compra_seq: "compras", ingreso_seq: "ingresos", reclamo_seq: "reclamos" };
 const cita = (x) => `'${JSON.stringify(x).replaceAll("'", "''")}'`;
 

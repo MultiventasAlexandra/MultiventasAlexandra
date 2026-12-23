@@ -12,7 +12,8 @@ export default function Comanda({ de }: { de: Venta | Pedido }) {
   const pedido = "atiende" in de;
   const pagos: Pago[] = pedido ? [] : de.pagos;
   const redondeo = pedido ? 0 : de.redondeo;
-  const quien = pedido ? de.atiende : de.vendedor;
+  // El cajero de una venta se ve en pantalla (VentaDialogo), no en el papel.
+  const quien = pedido ? de.atiende : "";
   const items: ItemVenta[] = de.items;
   return <article className="com" id="com">
     <header><Logo alto={50} className="negro" />{t.nombre !== nombreTienda && <p className="t2">{t.nombre}</p>}{t.ruc && <p>RUC {t.ruc}</p>}{t.direccion && <p>{t.direccion}</p>}{t.whatsapp && <p>WhatsApp {t.whatsapp.replace(/^51(?=\d{9}$)/, "")}</p>}</header>

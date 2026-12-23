@@ -17,6 +17,7 @@ export function cuando(iso: string) {
   return `${dia === dayKey(new Date()) ? "Hoy" : dia === dayKey(ayer) ? "Ayer" : formatDate(iso)}, ${formatTime(iso)}`;
 }
 
+export const enLista = (nombres: string[]) => new Intl.ListFormat("es").format(nombres);
 export const mensajeDe = (e: unknown) => (e instanceof Error ? e.message : "No se pudo completar");
 
 export function downloadCsv(filename: string, rows: (string | number)[][]) {
