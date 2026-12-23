@@ -11,7 +11,7 @@ const archivo = localFont({ src: "./archivo.woff2", weight: "100 900", declarati
 export const metadata: Metadata = {
   title: { default: nombreTienda, template: `%s | ${nombreTienda}` },
   appleWebApp: { capable: true, title: "Alexandra" },
-  icons: { apple: "/icono-192.png" },
+  icons: { icon: [{ url: "/icono.svg", type: "image/svg+xml", sizes: "any" }, { url: "/app-192.png", type: "image/png", sizes: "192x192" }], apple: "/icono-192.png" },
   description: "Compra por unidad, por bolsita o por kilo y recoge tu pedido en tienda.",
 };
 export const viewport: Viewport = { themeColor: "#d92b1f" };

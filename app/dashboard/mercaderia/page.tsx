@@ -67,8 +67,8 @@ export default function MercaderiaPage() {
   };
 
   return <><div className="enc"><h1>Llegó mercadería</h1></div>
-    <div className="recs">{pendientes.map((c) => <button key={c.id} type="button" className="t rec" aria-pressed={c === compra} onClick={() => { setCompraId(c.id); setError(""); }}><b>Compra {c.codigo}</b><span className="s">{cuando(c.fecha)}, {soles(c.total)}</span><span className="fos">{c.items.slice(0, 4).map((i, n) => <Foto key={n} imagen={prod(i.productoId)?.imagen} />)}</span></button>)}
-      <button type="button" className="t rec" aria-pressed={!compra} onClick={() => { setCompraId(""); setError(""); }}><b>Sin lista de compras</b><span className="s">Lo trajo un proveedor</span><span className="gde">+</span></button></div>
+    {pendientes.length > 0 && <div className="recs">{pendientes.map((c) => <button key={c.id} type="button" className="t rec" aria-pressed={c === compra} onClick={() => { setCompraId(c.id); setError(""); }}><b>Compra {c.codigo}</b><span className="s">{cuando(c.fecha)}, {soles(c.total)}</span><span className="fos">{c.items.slice(0, 3).map((i, n) => <Foto key={n} imagen={prod(i.productoId)?.imagen} />)}</span></button>)}
+      <button type="button" className="t rec" aria-pressed={!compra} onClick={() => { setCompraId(""); setError(""); }}><b>Sin lista de compras</b><span className="s">Lo trajo un proveedor</span></button></div>}
     <div className="bento"><div className="c8 pila"><Escaner placeholder="Escanea cada producto que llegó" onLeer={leer} />
       {aviso && <div className="aviso sinm" role="alert"><span>{aviso.texto}</span>{aviso.codigo && <Link className="b" href={`/dashboard/productos?nuevo=${encodeURIComponent(aviso.codigo)}`}>Registrar producto</Link>}</div>}
       {compra && <div className="lns sinm"><div className="fila entre"><h2>Compara con la lista</h2><button type="button" className="b" onClick={() => anotar(compra, compra.items.map((i) => num(i.cantidad)))}>Llegó todo completo</button></div>

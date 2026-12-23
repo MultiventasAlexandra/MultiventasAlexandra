@@ -2,7 +2,7 @@
 // Los datos de la tienda no pasan por aquí: están en lib/local.ts.
 
 const FOTOS = "fotos", MAX_FOTOS = 400;
-const FIJOS = ["/dibujos.svg", "/icono-192.png", "/fotos/portada.jpg"];
+const FIJOS = ["/dibujos.svg", "/icono.svg", "/app-192.png", "/icono-192.png", "/fotos/portada.jpg"];
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
