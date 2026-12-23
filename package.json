@@ -1,0 +1,33 @@
+{
+  "name": "multiventas-alexandra",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "test": "node --test lib/venta.test.mjs lib/importar.test.mjs",
+    "copia": "node --env-file=.env.local scripts/copia.mjs"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.121.0",
+    "@zxing/browser": "^0.2.1",
+    "@zxing/library": "^0.23.0",
+    "lucide-react": "^0.415.0",
+    "next": "^15.5.26",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "overrides": {
+    "next": {
+      "postcss": "$postcss"
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.4",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "postcss": "^8.5.28",
+    "typescript": "^5.7.2"
+  }
+}

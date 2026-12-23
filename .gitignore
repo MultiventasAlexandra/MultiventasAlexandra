@@ -1,0 +1,20 @@
+node_modules
+.next/
+.vercel/
+.env
+.env.*
+!.env.example
+*.tsbuildinfo
+next-env.d.ts
+.claude/
+supabase/.temp/
+supabase/.branches/
+
+# Notas y claves sueltas: nunca se suben
+*.txt
+
+# Copias de seguridad: tienen datos de clientes
+copias/
+
+# Bocetos y video: el sistema no los usa
+disenos/
